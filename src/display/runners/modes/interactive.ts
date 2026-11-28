@@ -1,0 +1,77 @@
+import type { CaseResult, EvaluationCase, EvaluationPhase } from '../../../evaluation/index.ts';
+import { singleLine } from '../../../lib/common/index.ts';
+import type { ReportCheckpoint } from '../../../report/index.ts';
+
+import type { DisplayInput, DisplayOptions, RunDisplay, TerminalIO } from '../../common/index.ts';
+import {
+  colorEnabled,
+  usesLiveProgress,
+  writeRunSummary,
+  writeStatusLine,
+} from '../../common/terminal/index.ts';
+import type { InteractiveSession, ViewSnapshot } from '../../modes/interactive/index.ts';
+
+export class InteractiveRunDisplay implements RunDisplay {
+  private disposed = false;
+
+  constructor(
+    private snapshot: ViewSnapshot,
+    private readonly session: InteractiveSession,
+    private readonly output: { io: TerminalIO; options: DisplayOptions; replay: boolean },
+  ) {}
+
+  static async open(
+    { initialCheckpoint, entries, path, bundles, replay = false }: DisplayInput,
+    options: DisplayOptions,
+    io: TerminalIO,
+    onStop: () => void,
+    signal: AbortSignal,
+  ): Promise<InteractiveRunDisplay> {
+    const { createInteractive } = await import('../../modes/interactive/index.ts');
+    const snapshot: ViewSnapshot = {
+      report: initialCheckpoint,
+      entries,
+      path,
+      finished: replay,
+      ...(bundles ? { bundles } : {}),
+    };
+
+    const session = await createInteractive(snapshot, options, onStop, signal);
+    return new InteractiveRunDisplay(snapshot, session, { io, options, replay });
+  }
+
+  phase = (entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void => {
+    this.snapshot = { ...this.snapshot, current: { key: entry.key, phase } };
+    this.session.update(this.snapshot);
+  };
+
+  caseSaved = (_result: Readonly<CaseResult>, checkpoint: ReportCheckpoint): void => {
+    this.snapshot = { ...this.snapshot, report: checkpoint };
+    this.session.update(this.snapshot);
+  };
+
+  finish = async (finalCheckpoint: ReportCheckpoint): Promise<void> => {
+    const { io, options, replay } = this.output;
+
+    if (!replay) {
+      this.session.update({ ...this.snapshot, report: finalCheckpoint, finished: true });
+    }
+
+    await this.session.wait();
+    await this.dispose();
+
+    if (!replay) io.out(`Report: ${singleLine(this.snapshot.path)}`);
+
+    const terminal = io.terminal;
+    const color = colorEnabled(options.color, terminal?.environment, !!terminal?.stdoutTTY);
+    if (usesLiveProgress(options.progress, terminal)) writeStatusLine(terminal);
+    writeRunSummary(finalCheckpoint, io, color);
+  };
+
+  dispose = async (): Promise<void> => {
+    if (this.disposed) return;
+
+    this.disposed = true;
+    await this.session.dispose();
+  };
+}
