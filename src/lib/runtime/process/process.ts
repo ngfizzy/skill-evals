@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { finished } from 'node:stream/promises';
 
 import { supervisorCommand } from './supervisor.ts';
 import { ProcessTeardownError, type ProcessOptions, type SupervisedOutcome } from './types.ts';
@@ -63,12 +64,18 @@ class ProcessRun {
   private supervise(resolve: (output: string) => void, reject: (error: Error) => void): void {
     const { child, options } = this;
 
-    const result = child.stdio[3];
-    result?.on('data', (chunk: Buffer) => {
+    const resultStream = child.stdio[3];
+    resultStream?.on('data', (chunk: Buffer) => {
       if (this.result.length + chunk.length > 256)
         this.stop(new ProcessTeardownError('Supervisor result exceeded its bound'));
       else this.result += chunk.toString();
     });
+    const resultDrained =
+      resultStream &&
+      finished(resultStream, { writable: false, cleanup: true }).catch(
+        () => new ProcessTeardownError('Supervisor result stream closed without draining'),
+      );
+
     child.on('error', (error) => {
       this.failure ??= new Error(`Agent process error: ${error.message}`);
     });
@@ -142,13 +149,20 @@ class ProcessRun {
         settle(() => {
           child.stdout!.destroy();
           child.stderr!.destroy();
-          result?.destroy();
+          resultStream?.destroy();
           throw new ProcessTeardownError('Process output remained open after exit');
         });
       }, EXIT_DRAIN_TIMEOUT_MS);
     });
 
-    child.once('close', (code, signal) => settle(() => this.finish(code, signal)));
+    child.once('close', async (code, signal) => {
+      // Bun's child close event can precede EOF on the separate result socket.
+      const resultError = await resultDrained;
+      settle(() => {
+        if (resultError && code === 0) throw resultError;
+        return this.finish(code, signal);
+      });
+    });
 
     if (options.signal?.aborted) abort();
     child.stdin!.end(options.input);

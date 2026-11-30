@@ -152,6 +152,17 @@ test('one manager keeps concurrent output and cancellation independent', async (
   assert.equal(output, 'survived');
 });
 
+test('collects separate teardown confirmations for concurrently exiting supervisors', async (t) => {
+  const root = await temporary(t);
+  const expected = Array.from({ length: 8 }, (_, index) => `probe-${index}`);
+
+  const outputs = await Promise.all(
+    expected.map((value) => runProbe(root, `process.stdout.write(${JSON.stringify(value)})`)),
+  );
+
+  assert.deepEqual(outputs, expected);
+});
+
 test(
   'cooperative cancellation bounds a process that ignores SIGTERM',
   { timeout: 15_000 },
