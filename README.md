@@ -27,7 +27,7 @@ yet. Install dependencies and a local tarball:
 
 ```sh
 bun install --frozen-lockfile
-bun test
+bun run test
 bun run pack:check
 npm pack
 npm install --global ./skill-evals-0.1.0.tgz
@@ -229,10 +229,12 @@ Run `bun run format` to apply the repository's 100-column Prettier settings, or
 
 ```sh
 bun run check
-bun test
+bun run test
 bun run pack:check
 bun run install:check
 ```
+
+The test script runs ten Bun workers across test files and runs tests within each file sequentially.
 
 Tests use synthetic inputs and a fake agent executable. The loopback HTTPS fixtures need Git and
 OpenSSL on `PATH`. Tests exercise real CLI processes, path containment, malformed grading,

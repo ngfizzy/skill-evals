@@ -49,7 +49,7 @@
     "format": "bun --no-env-file --bun prettier --write .",
     "format:check": "bun --no-env-file --bun prettier --check .",
     "check": "bun --no-env-file check --no-script",
-    "test": "bun --no-env-file test tests",
+    "test": "bun --no-env-file test --parallel=10 --max-concurrency=1 --timeout=15000 tests",
     "pack:check": "bun --no-env-file scripts/check-pack.ts",
     "install:check": "bun --no-env-file scripts/check-install.ts",
     "audit:codex": "bun --no-env-file scripts/audit-codex.ts",
