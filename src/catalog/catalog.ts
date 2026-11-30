@@ -1,7 +1,5 @@
 import type { EvaluationCase } from '../evaluation/index.ts';
-import type { Options } from '../runner/index.ts';
-import type { SkillRoot } from '../sources/index.ts';
-import { array, mapping, nonempty, sha256, strings, message } from '../utils/index.ts';
+import { array, mapping, nonempty, sha256, strings, message } from '../lib/common/index.ts';
 
 import {
   criteria,
@@ -12,7 +10,14 @@ import {
   validateSkillName,
 } from './helpers.ts';
 import { CatalogRoot, SOURCE_LIMIT } from './root.ts';
-import type { CaseDraft, CatalogLoadOptions, EvalSource, Skill } from './types.ts';
+import type { SkillRoot } from './sources/index.ts';
+import type {
+  CaseDraft,
+  CatalogLoadOptions,
+  CatalogSelection,
+  EvalSource,
+  Skill,
+} from './types.ts';
 
 export class Catalog {
   private readonly skills = new Map<string, Skill>();
@@ -39,7 +44,7 @@ export class Catalog {
     return catalog;
   }
 
-  select(options: Pick<Options, 'skills' | 'cases' | 'list' | 'limit'>): EvaluationCase[] {
+  select(options: CatalogSelection): EvaluationCase[] {
     const unknown = [
       ...options.skills.filter((name) => !this.skills.has(name)),
       ...options.cases.filter((key) => !this.cases.some((entry) => entry.key === key)),
@@ -53,7 +58,7 @@ export class Catalog {
     );
     if (!selected.length) throw new Error('No behavioral cases match the filters');
 
-    return options.list ? selected : selected.slice(0, options.limit);
+    return options.limit === undefined ? selected : selected.slice(0, options.limit);
   }
 
   async bundle(name: string, selectedReferences?: readonly string[]): Promise<string> {

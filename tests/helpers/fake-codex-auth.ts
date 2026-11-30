@@ -17,7 +17,7 @@ import {
 import { join, dirname } from 'node:path';
 
 import { Libc } from '../../src/auth/credentials/libc.ts';
-import { AUDITED_CODEX_VERSION_OUTPUT } from '../../src/adaptors/codex-helpers.ts';
+import { AUDITED_CODEX_VERSION_OUTPUT } from '../../src/lib/adaptors/codex/version.ts';
 
 export type FakeCodexAuthMode =
   | 'normal'

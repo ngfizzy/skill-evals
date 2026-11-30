@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CredentialLock } from '../src/auth/credentials/lock.ts';
-import { packagedAuthRuntime } from '../src/auth/runtime/packaged-codex.ts';
+import { packagedCodexExecutable } from '../src/lib/adaptors/codex/packaged.ts';
 import { AuthStore } from '../src/auth/credentials/store.ts';
 
 const WORKER = fileURLToPath(new URL('./fixtures/auth-lock-worker.ts', import.meta.url));
@@ -21,7 +21,7 @@ async function audit(root: string): Promise<void> {
   await mkdir(workspace, { mode: 0o700 });
 
   const store = (await AuthStore.resolve({ HOME: root, XDG_DATA_HOME: root })).location;
-  const executable = process.argv[2] ?? packagedAuthRuntime();
+  const executable = process.argv[2] ?? packagedCodexExecutable();
 
   const provider = startMockProvider();
 

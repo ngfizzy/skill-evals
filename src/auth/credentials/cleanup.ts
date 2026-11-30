@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { z } from 'zod';
 
-import { isSameFile, readBounded } from '../../utils/index.ts';
+import { isSameFile, readBounded } from '../../lib/common/index.ts';
 import { AuthError } from '../contracts/errors.ts';
 import type { AuthStoreLocation } from '../contracts/types.ts';
 
@@ -22,7 +22,8 @@ export class AuthCleanup {
     if (existing) {
       if (
         existing.record.phase === 'guardian' &&
-        existing.record.guardian === Libc.load().parentProcessId() &&
+        (existing.record.guardian === process.pid ||
+          existing.record.guardian === Libc.load().parentProcessId()) &&
         existing.record.workspace === workspace &&
         isSameFile(existing.record, await lstat(workspace))
       )

@@ -1,5 +1,5 @@
-import type { SkillRoot } from '../sources/index.ts';
-import { mapping, message, strings } from '../utils/index.ts';
+import type { SkillRoot } from './sources/index.ts';
+import { mapping, message, strings } from '../lib/common/index.ts';
 
 import { parseYaml } from './helpers.ts';
 import type { Skill } from './types.ts';

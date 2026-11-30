@@ -35,7 +35,7 @@ try {
   };
   const rubyList = invoke('ruby', [rubyRunner, '--root', root, '--list', '--limit', '1']);
   const bunList = invoke(process.execPath, [
-    'src/cli.ts',
+    'src/main.ts',
     '--root',
     root,
     '--list',
@@ -77,7 +77,7 @@ try {
       const ruby = invoke('ruby', [rubyRunner, ...args, '--output', rubyOutput], {
         FAKE_MODE: mode,
       });
-      const bun = invoke(process.execPath, ['src/cli.ts', ...args, '--output', bunOutput], {
+      const bun = invoke(process.execPath, ['src/main.ts', ...args, '--output', bunOutput], {
         FAKE_MODE: mode,
       });
       assert.equal(ruby.status, expected, ruby.stdout + ruby.stderr);

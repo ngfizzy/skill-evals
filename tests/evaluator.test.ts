@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Agent } from '../src/adaptors/index.ts';
+import type { Agent } from '../src/evaluation/common/agent.ts';
+import { responseSegments } from '../src/evaluation/common/protocol.ts';
 import type { EvaluationCase } from '../src/evaluation/index.ts';
+import { validateJudgments } from '../src/evaluation/judge/helpers.ts';
+import { Judge } from '../src/evaluation/judge/judge.ts';
+import { judgeSchema } from '../src/evaluation/judge/output-schema.ts';
+import { Operator } from '../src/evaluation/operator/operator.ts';
 import { EvaluationOrchestrator } from '../src/evaluation/orchestrator.ts';
-import { Judge } from '../src/judge/index.ts';
-import { validateJudgments } from '../src/judge/helpers.ts';
-import { Operator } from '../src/operator/index.ts';
-import { responseSegments } from '../src/evaluation/protocol.ts';
-import { judgeSchema } from '../src/judge/output-schema.ts';
 
 import { loadLocalCatalog, temporary, skill, fakeAgent } from './helpers/fixture.ts';
 

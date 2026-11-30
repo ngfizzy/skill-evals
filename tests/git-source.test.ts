@@ -3,12 +3,12 @@ import { chmod, readFile, unlink, writeFile, symlink, mkdir } from 'node:fs/prom
 import { delimiter, join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { parseRootInput } from '../src/sources/index.ts';
+import { parseRootInput } from '../src/catalog/sources/index.ts';
 
 import { skill } from './helpers/fixture.ts';
 import { FIXTURE_SECRET, gitServer } from './helpers/git-server.ts';
 
-const sources = resolve('src/sources/index.ts');
+const sources = resolve('src/catalog/sources/index.ts');
 const file = 'skills/routing/SKILL.md';
 
 test('root inputs reject credentials, non-HTTPS transports and ambiguous revisions', () => {

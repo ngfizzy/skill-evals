@@ -7,12 +7,13 @@ import { createTestRenderer } from '@opentui/core/testing';
 import { act } from 'react';
 import { createRoot } from '@opentui/react';
 
-import { RunView, type ViewSnapshot } from '../src/display/components/index.ts';
-import { createInteractive } from '../src/display/interactive.tsx';
-import { withSummary } from '../src/report/index.ts';
-import { sha256 } from '../src/utils/sha256.ts';
-import { candidatePrompt } from '../src/prompts/operator.ts';
-import { palette } from '../src/display/view-model.ts';
+import { App } from '../src/display/modes/interactive/app.tsx';
+import { InteractiveRunDisplay } from '../src/display/runners/modes/interactive.ts';
+import { createInteractive, type ViewSnapshot } from '../src/display/modes/interactive/index.ts';
+import { withSummary } from '../src/evaluation/report/index.ts';
+import { sha256 } from '../src/lib/common/sha256.ts';
+import { candidatePrompt } from '../src/evaluation/operator/prompt.ts';
+import { palette } from '../src/display/modes/interactive/theme.ts';
 import type { CaseResult, EvaluationCase } from '../src/evaluation/index.ts';
 
 import { reportFixture } from './helpers/fixture.ts';
@@ -49,6 +50,81 @@ const result: CaseResult = {
   score: 1,
 };
 
+test('interactive display lifecycle callbacks work when detached', async () => {
+  const initial = withSummary(reportFixture());
+  const checkpoint = withSummary({ ...reportFixture(), results: [result] });
+  const snapshot: ViewSnapshot = {
+    report: initial,
+    entries: [result],
+    path: 'synthetic.json',
+    finished: false,
+  };
+  const updates: ViewSnapshot[] = [];
+  const lifecycle: string[] = [];
+  const lines: string[] = [];
+  const { phase, caseSaved, finish, dispose } = new InteractiveRunDisplay(
+    snapshot,
+    {
+      update(next) {
+        updates.push(next);
+        lifecycle.push('update');
+      },
+      async wait() {
+        lifecycle.push('wait');
+      },
+      async dispose() {
+        lifecycle.push('dispose');
+      },
+    },
+    {
+      io: {
+        out(line) {
+          lines.push(line);
+          lifecycle.push('out');
+        },
+        err: assert.fail,
+        terminal: {
+          stdoutTTY: true,
+          stderrTTY: true,
+          columns: 80,
+          environment: { TERM: 'xterm-256color' },
+          writeStatus(text) {
+            assert.equal(text, '\r\u001b[2K');
+            lifecycle.push('clear status');
+          },
+        },
+      },
+      options: { ui: 'interactive', color: 'auto', progress: 'auto', fullInput: false },
+      replay: false,
+    },
+  );
+
+  phase(result, 'candidate');
+  caseSaved(result, checkpoint);
+  await finish(checkpoint);
+  await dispose();
+
+  const phased = { ...snapshot, current: { key: result.key, phase: 'candidate' } };
+  const saved = { ...phased, report: checkpoint };
+  assert.deepEqual(updates, [phased, saved, { ...saved, finished: true }]);
+  assert.deepEqual(lifecycle, [
+    'update',
+    'update',
+    'update',
+    'wait',
+    'dispose',
+    'out',
+    'clear status',
+    'out',
+    'out',
+  ]);
+  assert.deepEqual(lines, [
+    'Report: synthetic.json',
+    '\u001b[32m1 passed\u001b[0m, \u001b[31m0 failed\u001b[0m, \u001b[35m0 errors\u001b[0m, 0 pending; assertion score=1',
+    '1/1 cases recorded · errors are not scored',
+  ]);
+});
+
 const press = async (
   setup: Awaited<ReturnType<typeof createTestRenderer>>,
   key: string,
@@ -74,7 +150,7 @@ test('native React view opens pass details, hides skill/prompt, toggles safely a
   const render = async (): Promise<void> => {
     await act(async () => {
       root.render(
-        <RunView
+        <App
           snapshot={snapshot}
           options={{ color: 'never', progress: 'none' }}
           onExit={() => exits++}
@@ -110,6 +186,12 @@ test('native React view opens pass details, hides skill/prompt, toggles safely a
     });
     await setup.flush();
     assert.doesNotMatch(setup.captureCharFrame(), /SKILL-SECRET-TEXT/);
+    await act(async () => {
+      setup.mockInput.pressKey('s');
+      setup.mockInput.pressKey('s');
+    });
+    await setup.flush();
+    assert.doesNotMatch(setup.captureCharFrame(), /SKILL-SECRET-TEXT/, 'queued toggles compose');
     await act(async () => {
       setup.mockInput.pressKey('p');
     });
@@ -155,12 +237,18 @@ test('native React view opens pass details, hides skill/prompt, toggles safely a
     });
     await setup.flush();
     assert.equal(exits, 0);
+    await act(async () => {
+      setup.mockInput.pressKey('q');
+    });
+    await setup.flush();
+    assert.match(setup.captureCharFrame(), /Stop this run/);
     report.results = [result];
     snapshot = { ...snapshot, report: withSummary(report), finished: true };
     await render();
     assert.match(setup.captureCharFrame(), /INCOMPLETE/);
     assert.match(setup.captureCharFrame(), /1 pending/);
     assert.doesNotMatch(setup.captureCharFrame(), /Finished/);
+    assert.doesNotMatch(setup.captureCharFrame(), /Stop this run/);
     await act(async () => {
       setup.mockInput.pressKey('q');
     });
@@ -220,6 +308,51 @@ for (const stage of ['root', 'render'] as const) {
   });
 }
 
+test('App routes a screen layout failure to session cleanup', async (t) => {
+  const setup = await createTestRenderer({ width: 80, height: 24 });
+  t.after(() => setup.dispose());
+
+  const failure = new Error('Synthetic screen layout failure');
+  const logError = console.error;
+  t.mock.method(console, 'error', (error: unknown, ...details: unknown[]) => {
+    if (error !== failure) logError(error, ...details);
+  });
+  const signal = new AbortController().signal;
+  let stops = 0;
+  const session = await act(() =>
+    createInteractive(
+      {
+        report: withSummary(reportFixture()),
+        entries: [],
+        path: 'fixture.json',
+        finished: false,
+      },
+      {
+        color: 'never',
+        progress: 'none',
+        get width(): number {
+          throw failure;
+        },
+      },
+      () => {
+        stops++;
+      },
+      signal,
+      { createRenderer: async () => setup.renderer, createRoot },
+    ),
+  );
+
+  try {
+    await setup.flush();
+    assert.match(setup.captureCharFrame(), /Display error; saving results and closing/);
+    assert.equal(stops, 1);
+    await assert.rejects(session.wait(), (error: unknown) => error === failure);
+  } finally {
+    await act(() => session.dispose());
+  }
+  assert.equal(setup.renderer.isDestroyed, true);
+});
+
 test('large loaded skill stays lazy, scrolls, closes, and cannot inject terminal controls', async () => {
   const setup = await createTestRenderer({ width: 80, height: 24 });
   const root = createRoot(setup.renderer);
@@ -229,7 +362,7 @@ test('large loaded skill stays lazy, scrolls, closes, and cannot inject terminal
   try {
     await act(async () => {
       root.render(
-        <RunView
+        <App
           snapshot={{
             report: withSummary(report),
             entries: report.results,
@@ -293,7 +426,7 @@ test('no-color selection stays readable in native spans: marker and bold, no inv
   const render = async (): Promise<void> => {
     await act(async () => {
       root.render(
-        <RunView
+        <App
           snapshot={{
             report: withSummary(report),
             entries: report.results,
@@ -420,7 +553,7 @@ for (const variant of ['passed', 'error'] as const) {
     const render = async (): Promise<void> => {
       await act(async () => {
         root.render(
-          <RunView
+          <App
             snapshot={{ ...snapshot, report: withSummary(report) }}
             options={{ color: 'never', progress: 'none' }}
             onExit={() => {}}
@@ -518,7 +651,7 @@ for (const mode of ['dark', 'light', 'unknown'] as const) {
     try {
       await act(async () => {
         root.render(
-          <RunView
+          <App
             snapshot={{
               report: withSummary(report),
               entries: report.results,
@@ -614,7 +747,7 @@ test('an unreported terminal theme is treated as unknown rather than dark', asyn
   try {
     await act(async () => {
       root.render(
-        <RunView
+        <App
           snapshot={{
             report: withSummary(report),
             entries: report.results,
@@ -656,7 +789,7 @@ test('waiting states explain the actual phase and list pending criteria without 
   const render = async (snapshot: ViewSnapshot): Promise<void> => {
     await act(async () => {
       root.render(
-        <RunView
+        <App
           snapshot={snapshot}
           options={{ color: 'always', progress: 'plain' }}
           onExit={() => {}}
@@ -743,7 +876,7 @@ test('failure, unscored error and interruption stay distinct; raw judgment is es
   try {
     await act(async () => {
       root.render(
-        <RunView
+        <App
           snapshot={{
             report: withSummary(report),
             entries: report.results,

@@ -2,8 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { ProcessGuardian, retryTeardown } from '../../process/guardian.ts';
-import { MAX_OUTPUT } from '../../process/index.ts';
+import { ProcessGuardian, retryTeardown } from '../../lib/runtime/process/guardian.ts';
+import { MAX_OUTPUT } from '../../lib/runtime/process/index.ts';
 import { AuthError } from '../contracts/errors.ts';
 import { authRequestSchema, serializeAuthEvent } from '../contracts/protocol.ts';
 import type { AuthEvent, AuthLauncherRequest } from '../contracts/types.ts';

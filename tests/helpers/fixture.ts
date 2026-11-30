@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { TestContext } from 'node:test';
 
-import type { Agent, AgentRequest } from '../../src/adaptors/index.ts';
+import type { Agent, AgentRequest } from '../../src/evaluation/common/agent.ts';
 import { Catalog, type CatalogLoadOptions } from '../../src/catalog/index.ts';
 import type { Criterion } from '../../src/evaluation/index.ts';
-import type { Report } from '../../src/report/index.ts';
-import { LocalSkillRoot } from '../../src/sources/index.ts';
+import type { Report } from '../../src/evaluation/report/index.ts';
+import { LocalSkillRoot } from '../../src/catalog/sources/index.ts';
 
 export async function loadLocalCatalog(
   roots: readonly string[],

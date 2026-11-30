@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { loginUrl } from '../../lib/adaptors/codex/login-url.ts';
+
 import { AUTH_ERROR_CODES, AuthError } from './errors.ts';
 import { AUTH_OPERATIONS, AUTH_STATES, type AuthEvent, type AuthLauncherRequest } from './types.ts';
 
@@ -7,23 +9,6 @@ const MAX_LAUNCHER_REQUEST_BYTES = 65_536;
 
 const MAX_NATIVE_TIMEOUT_MS = 15 * 60_000;
 const MAX_LOCK_WAIT_MS = 120_000;
-
-const LOGIN_ORIGIN = 'https://auth.openai.com';
-const LOGIN_PATHS = new Set(['/oauth/authorize', '/codex/device']);
-const LOGIN_QUERY_KEYS = new Set([
-  'response_type',
-  'client_id',
-  'redirect_uri',
-  'code_challenge',
-  'code_challenge_method',
-  'state',
-  'scope',
-  'id_token_add_organizations',
-  'codex_cli_simplified_flow',
-  'originator',
-  'prompt',
-]);
-const HTTPS_URL = /https:\/\/[^\s<>"']+/g;
 
 export const authRequestSchema = z
   .object({
@@ -47,14 +32,6 @@ export const authEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('state'), state: z.enum(AUTH_STATES) }).strict(),
   z.object({ type: z.literal('error'), code: z.enum(AUTH_ERROR_CODES) }).strict(),
 ]) satisfies z.ZodType<AuthEvent>;
-
-// Returns the first native ChatGPT login URL in the text. Any other URL is ignored.
-export function loginUrl(text: string): string | undefined {
-  for (const [candidate] of text.matchAll(HTTPS_URL)) {
-    const url = URL.parse(candidate);
-    if (url && isNativeLoginUrl(url)) return url.href;
-  }
-}
 
 // Reads the launcher's single JSON request from its input stream.
 export async function readAuthRequest(
@@ -94,15 +71,4 @@ export function parseAuthEvent(text: string): AuthEvent {
   } catch {
     throw new AuthError('operation-failed');
   }
-}
-
-function isNativeLoginUrl(url: URL): boolean {
-  return (
-    url.origin === LOGIN_ORIGIN &&
-    !url.username &&
-    !url.password &&
-    !url.hash &&
-    LOGIN_PATHS.has(url.pathname) &&
-    [...url.searchParams.keys()].every((key) => LOGIN_QUERY_KEYS.has(key))
-  );
 }

@@ -1,18 +1,18 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 
+import { colorEnabled } from '../src/display/common/terminal/index.ts';
+import { resultSections, verdictItems } from '../src/display/common/case-content/index.ts';
+import { palette } from '../src/display/modes/interactive/theme.ts';
 import {
   CASE_STATUS,
   caseState,
-  colorEnabled,
   formatBytes,
   formatElapsed,
-  palette,
   progressCells,
   runState,
   runStatus,
-} from '../src/display/view-model.ts';
-import { resultSections, verdictItems } from '../src/display/sections.ts';
+} from '../src/display/modes/interactive/view-model.ts';
 import type { CaseResult } from '../src/evaluation/index.ts';
 
 import { contrastRatio } from './helpers/contrast.ts';
@@ -140,6 +140,34 @@ test('shared sections mark owned placeholders and verdict items preserve saved e
   const done = resultSections(passed, passed);
   assert.equal(done.find((item) => item.id === 'response')!.placeholder, undefined);
   assert.equal(done.find((item) => item.id === 'response')!.text, 'Reply');
+  assert.deepEqual(
+    done.map(({ title, collapsed }) => [title, collapsed]),
+    [
+      ['Scenario', false],
+      ['Operator response', false],
+      ['Grader verdict', false],
+      ['Loaded skill', true],
+      ['Exact operator prompt', true],
+    ],
+  );
+
+  const unscored = resultSections(passed, {
+    ...passed,
+    status: 'error',
+    score: null,
+    judgment: 'Unvalidated fixture',
+  });
+  assert.deepEqual(
+    unscored.map(({ id }) => id),
+    ['scenario', 'response', 'verdict', 'raw-judgment', 'skill', 'input'],
+  );
+  assert.deepEqual(unscored[3], {
+    id: 'raw-judgment',
+    title: 'Raw judgment (unvalidated)',
+    text: 'Unvalidated fixture',
+    collapsed: true,
+  });
+
   assert.deepEqual(
     verdictItems(passed).map((item) => item.note),
     ['none; judge found the prohibited behavior absent'],

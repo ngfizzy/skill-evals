@@ -1,0 +1,17 @@
+#!/bin/sh
+
+# npm links this file into node_modules/.bin. Find the package before starting Bun.
+case $0 in
+  */*) entry=$0 ;;
+  *) entry=./$0 ;;
+esac
+while [ -L "$entry" ]; do
+  link=$(readlink "$entry") || exit 2
+  case $link in
+    /*) entry=$link ;;
+    *) entry=${entry%/*}/$link ;;
+  esac
+done
+
+package_bin=$(CDPATH='' cd -P "${entry%/*}" && pwd) || exit 2
+exec bun --no-env-file --no-install "$package_bin/../src/main.ts" "$@"

@@ -1,6 +1,6 @@
 import type { CaseResult, EvaluationCase, EvaluationPhase } from '../../../evaluation/index.ts';
 import { singleLine } from '../../../lib/common/index.ts';
-import type { ReportCheckpoint } from '../../../report/index.ts';
+import type { ReportCheckpoint } from '../../../evaluation/report/index.ts';
 
 import type { DisplayInput, DisplayOptions, RunDisplay, TerminalIO } from '../../common/index.ts';
 import {

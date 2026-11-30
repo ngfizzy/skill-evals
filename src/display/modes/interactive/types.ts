@@ -1,5 +1,5 @@
 import type { EvaluationCase, EvaluationPhase } from '../../../evaluation/index.ts';
-import type { ReportCheckpoint } from '../../../report/index.ts';
+import type { ReportCheckpoint } from '../../../evaluation/report/index.ts';
 
 export interface ViewSnapshot {
   report: ReportCheckpoint;

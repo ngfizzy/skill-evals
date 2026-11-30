@@ -1,5 +1,5 @@
 import type { CaseResult, EvaluationPhase } from '../../../evaluation/index.ts';
-import type { Summary } from '../../../report/index.ts';
+import type { Summary } from '../../../evaluation/report/index.ts';
 
 import type { Tone } from './theme.ts';
 

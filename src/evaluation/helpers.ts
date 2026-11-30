@@ -1,7 +1,7 @@
-import type { JudgeOutcome } from '../judge/index.ts';
-import { sha256 } from '../utils/index.ts';
+import { sha256 } from '../lib/common/index.ts';
 
-import type { CaseResult } from './schemas.ts';
+import type { CaseResult } from './common/schemas.ts';
+import type { JudgeOutcome } from './judge/types.ts';
 import type { PreparedCase } from './types.ts';
 
 export function createCaseResult(
@@ -30,6 +30,7 @@ export function applyGrading(
       response,
       ...('judgment' in graded ? { judgment: graded.judgment } : {}),
       error: graded.error,
+      ...('error_reason' in graded && { error_reason: graded.error_reason }),
       error_stage: graded.stage,
     };
 

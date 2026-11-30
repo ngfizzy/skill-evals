@@ -1,8 +1,8 @@
 import { parseDocument } from 'yaml';
 
 import type { Criterion } from '../evaluation/index.ts';
-import type { SkillRoot } from '../sources/index.ts';
-import { array, mapping, strings } from '../utils/index.ts';
+import type { SkillRoot } from './sources/index.ts';
+import { array, mapping, strings } from '../lib/common/index.ts';
 
 export function criteria(values: unknown, required: boolean): Criterion[] {
   return strings(values).map((text) => ({ id: '', text, required }));

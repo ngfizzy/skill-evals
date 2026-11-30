@@ -1,14 +1,15 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, symlink, unlink, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createHash } from 'node:crypto';
+import test from 'node:test';
 
-import { readBounded } from '../src/utils/files.ts';
+import { withCatalog } from '../src/catalog/index.ts';
+import { readBounded } from '../src/lib/common/files.ts';
 
 import { loadLocalCatalog, temporary, skill, jsonCase, yamlCase } from './helpers/fixture.ts';
 
-const options = { skills: [], cases: [], list: true, limit: 1 };
+const options = { skills: [], cases: [] };
 
 test('both formats preserve IDs, polarity, hashes, filters and candidate/rubric separation', async (t) => {
   const root = await temporary(t);
@@ -16,28 +17,47 @@ test('both formats preserve IDs, polarity, hashes, filters and candidate/rubric 
   await skill(root, 'negative', yamlCase, 'yaml');
   await mkdir(join(path, 'references'));
   await writeFile(join(path, 'references', 'route.md'), 'Reference instruction.');
-  const catalog = await loadLocalCatalog([root]);
-  assert.equal(catalog.cases.length, 2);
-  const entry = catalog.cases.find((entry) => entry.skill === 'routing');
-  assert.ok(entry);
-  assert.equal(
-    entry.source_sha256,
-    createHash('sha256').update(JSON.stringify(jsonCase())).digest('hex'),
+
+  await withCatalog(
+    { roots: [root] },
+    new AbortController().signal,
+    async (catalog, gitSources) => {
+      assert.deepEqual(gitSources, []);
+      assert.equal(catalog.cases.length, 2);
+      const entry = catalog.cases.find((entry) => entry.skill === 'routing');
+      assert.ok(entry);
+      assert.equal(
+        entry.source_sha256,
+        createHash('sha256').update(JSON.stringify(jsonCase())).digest('hex'),
+      );
+      assert.equal(entry.criteria.length, 2);
+      assert.equal(catalog.cases[0]!.criteria[1]!.required, false);
+
+      const bundle = await catalog.bundle('negative');
+      assert.match(bundle, /routing\/SKILL.md/);
+      assert.match(bundle, /Reference instruction/);
+      assert.doesNotMatch(bundle, /Selects Routine\.|Choose a review route|expected_output/);
+
+      assert.deepEqual(
+        catalog.select(options).map(({ key }) => key),
+        ['negative/behavior-1', 'routing/small'],
+      );
+      assert.deepEqual(
+        catalog.select({ ...options, limit: 1 }).map(({ key }) => key),
+        ['negative/behavior-1'],
+      );
+      assert.equal(
+        catalog.select({ ...options, cases: ['routing/small'] })[0]!.key,
+        'routing/small',
+      );
+      assert.throws(() => catalog.select({ ...options, skills: ['missing'] }), /Unknown/);
+      assert.throws(
+        () => catalog.select({ ...options, cases: ['routing/small'], skills: ['negative'] }),
+        /No behavioral/,
+      );
+    },
   );
-  assert.equal(entry.criteria.length, 2);
-  assert.equal(catalog.cases[0]!.criteria[1]!.required, false);
-  const bundle = await catalog.bundle('negative');
-  assert.match(bundle, /routing\/SKILL.md/);
-  assert.match(bundle, /Reference instruction/);
-  assert.doesNotMatch(bundle, /Selects Routine\.|Choose a review route|expected_output/);
-  assert.equal(catalog.select(options).length, 2);
-  assert.equal(catalog.select({ ...options, list: false }).length, 1);
-  assert.equal(catalog.select({ ...options, cases: ['routing/small'] })[0]!.key, 'routing/small');
-  assert.throws(() => catalog.select({ ...options, skills: ['missing'] }), /Unknown/);
-  assert.throws(
-    () => catalog.select({ ...options, cases: ['routing/small'], skills: ['negative'] }),
-    /No behavioral/,
-  );
+
   await assert.rejects(loadLocalCatalog([root, root]), /Duplicate skill/);
 });
 

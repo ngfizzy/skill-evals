@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
-import { chmod, copyFile, readFile, unlink, writeFile } from 'node:fs/promises';
+import { chmod, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
-import type { Report } from '../src/report/index.ts';
-import { sha256 } from '../src/utils/index.ts';
+import type { Report } from '../src/evaluation/report/index.ts';
+import { sha256 } from '../src/lib/common/index.ts';
 
+import {
+  configureFakeCodex,
+  installFakeCodex,
+  seedEvaluationLogin,
+} from './helpers/evaluation-auth.ts';
 import { jsonCase, skill } from './helpers/fixture.ts';
 import { gitServer } from './helpers/git-server.ts';
 
-const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/cli.ts');
-const fakeCodex = resolve('tests/helpers/fake-codex.ts');
+const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/main.ts');
 
 test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000 }, async (t) => {
   const server = await gitServer(t);
@@ -18,9 +22,9 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   const dependency = await server.repository('deps');
   const output = join(server.root, 'report.json');
   const log = join(server.root, 'agent-calls.jsonl');
-  const agent = join(server.root, 'fake-codex');
-  await copyFile(fakeCodex, agent);
-  await chmod(agent, 0o700);
+  const agent = await installFakeCodex(join(server.root, 'fake-codex'));
+  await seedEvaluationLogin(server.root);
+  configureFakeCodex(agent, { FAKE_LOG: log });
   const doc = jsonCase();
   await skill(repo.work, 'routing', doc);
   await skill(repo.work, 'unrelated', { evals: [null] });
@@ -38,7 +42,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
 
   const root = `git+${server.url()}#${targetCommit}`;
   const select = ['--root', root, '--load-skill', 'routing', '--case', 'routing/small'];
-  const listed = await collect(invoke(server, [...select, '--list', '--codex', '/missing/agent']));
+  const listed = await collect(invoke(server, [...select, '--list']));
   assert.equal(listed.code, 0, listed.err);
   assert.equal(listed.out, 'routing/small\tsmall\n1 case(s); no agent calls.\n');
   await server.assertClean();
@@ -46,6 +50,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   const fullList = await collect(invoke(server, ['--root', root, '--list']));
   assert.equal(fullList.code, 2);
   assert.match(fullList.err, /mapping/);
+  await server.assertClean();
 
   const evaluated = await collect(
     invoke(
@@ -67,7 +72,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
         '--output',
         output,
       ],
-      { FAKE_LOG: log },
+      { XDG_DATA_HOME: server.root },
     ),
   );
   assert.equal(evaluated.code, 0, evaluated.err);
@@ -116,13 +121,13 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   const invalidReplay = await collect(invoke(server, ['--view', invalid]));
   assert.equal(invalidReplay.code, 2);
   assert.match(invalidReplay.err, /Invalid saved report structure/);
-  for (const args of [
+  for (const [flag, value] of [
     ['--root', root],
     ['--load-skill', 'routing'],
-  ]) {
-    const combined = await collect(invoke(server, ['--view', output, ...args]));
+  ] as const) {
+    const combined = await collect(invoke(server, ['--view', output, flag, value]));
     assert.equal(combined.code, 2);
-    assert.match(combined.err, /accepts display options only/);
+    assert.ok(combined.err.includes(`Unknown option '${flag}'`), combined.err);
   }
   assert.equal(server.requests.length, requestCount);
 });

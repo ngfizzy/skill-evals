@@ -19,7 +19,8 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { spyOn } from 'bun:test';
 
-import { loginUrl, readAuthRequest } from '../src/auth/contracts/protocol.ts';
+import { readAuthRequest } from '../src/auth/contracts/protocol.ts';
+import { loginUrl } from '../src/lib/adaptors/codex/login-url.ts';
 import { AuthCleanup } from '../src/auth/credentials/cleanup.ts';
 import { CredentialLock } from '../src/auth/credentials/lock.ts';
 import { AuthStore } from '../src/auth/credentials/store.ts';

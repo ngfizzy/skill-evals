@@ -1,74 +1,223 @@
-import test from 'node:test';
-import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, copyFile, readFile, stat, symlink, writeFile, readdir } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
+import { readFile, readdir, realpath, stat, symlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import test, { type TestContext } from 'node:test';
 
+import { validateEvents } from '../src/lib/adaptors/codex/events.ts';
+import { CodexAgent } from '../src/evaluation/runtime/codex-agent.ts';
 import type { Criterion } from '../src/evaluation/index.ts';
-import type { Report } from '../src/report/index.ts';
-import { run } from '../src/runner/index.ts';
-import { ReportWriter, withSummary } from '../src/report/index.ts';
-import { CodexAgent } from '../src/adaptors/index.ts';
-import { validateEvents } from '../src/adaptors/codex-helpers.ts';
+import { ReportWriter, withSummary, type Report } from '../src/evaluation/report/index.ts';
+import { CliDispatcher } from '../src/cli/dispatch.ts';
+import {
+  CommandFactory,
+  EvaluationCommand,
+  HelpCommand,
+  ListCommand,
+  ViewCommand,
+} from '../src/cli/commands/index.ts';
 
+import {
+  configureFakeCodex,
+  installFakeCodex,
+  seedEvaluationLogin,
+  syntheticAuthEnvironment,
+} from './helpers/evaluation-auth.ts';
 import { temporary, skill, fakeAgent, jsonCase, reportFixture } from './helpers/fixture.ts';
 
-const cli = resolve('src/cli.ts');
+const cli = resolve('src/main.ts');
+
 async function setup(t: TestContext) {
   const root = await temporary(t);
   await skill(root);
-  const executable = join(root, 'fake-codex');
-  await copyFile('tests/helpers/fake-codex.ts', executable);
-  await chmod(executable, 0o700);
+  const executable = await installFakeCodex(join(root, 'fake-codex'));
+  await seedEvaluationLogin(root);
   return { root, executable };
 }
+
 function invoke(root: string, args: string[] = [], env: NodeJS.ProcessEnv = {}) {
-  const result = spawnSync(process.execPath, [cli, '--root', root, ...args], {
+  const executable = args[args.indexOf('--codex') + 1];
+  if (args.includes('--codex') && executable === join(root, 'fake-codex'))
+    configureFakeCodex(executable, env);
+
+  const roots = args.includes('--view') ? [] : ['--root', root];
+  const result = spawnSync(process.execPath, [cli, ...roots, ...args], {
     encoding: 'utf8',
     timeout: 10000,
-    env: { ...process.env, ...env },
+    env: { ...process.env, ...syntheticAuthEnvironment(root), ...env },
   });
   assert.ifError(result.error);
   return result;
 }
 
-test('offline help/list work without Codex; filters, explicit model and bounds fail closed', async (t) => {
+test('runCli releases signal listeners after each invocation', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+
+  const listenerCounts = () => [process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')];
+  const before = listenerCounts();
+  const exitCode = process.exitCode;
+  const { runCli } = await import('../src/cli/index.ts');
+  assert.deepEqual(listenerCounts(), before);
+
+  assert.equal(await runCli(['--help']), 0);
+  assert.deepEqual(listenerCounts(), before);
+  assert.equal(await runCli(['--not-a-known-option']), 2);
+  assert.deepEqual(listenerCounts(), before);
+  assert.equal(process.exitCode, exitCode);
+});
+
+test('offline listing works without Codex; filters, explicit model and bounds fail closed', async (t) => {
   const { root } = await setup(t);
-  assert.equal(invoke('/missing/root', ['--help']).status, 0);
-  assert.equal(invoke(root, ['--list', '--codex', '/missing/agent']).status, 0);
   assert.equal(invoke(root, ['--list', '--limit', '2147483']).status, 0);
+  const missingModel = invoke('/missing/root');
+  assert.equal(missingModel.status, 2);
+  assert.match(missingModel.stderr, /Live runs require --model MODEL/);
+  const invalidValues = invoke(root, [
+    '--model',
+    'fixture',
+    '--timeout',
+    '+1',
+    '--adapter',
+    'unknown',
+  ]);
+  assert.equal(invalidValues.status, 2);
+  assert.match(invalidValues.stderr, /timeout must be a positive integer of at most 2147483/);
+  const invalidAdapter = invoke(root, ['--model', 'fixture', '--adapter', 'unknown']);
+  assert.equal(invalidAdapter.status, 2);
+  assert.match(invalidAdapter.stderr, /Expected one of cli, sdk; got unknown/);
   for (const args of [
     [],
     ['--list', '--skill', 'missing'],
     ['--list', '--limit', '0'],
     ['--list', '--limit', '-1'],
-    ['--list', '--timeout', '1.2'],
     ['--list', '--limit', '2147484'],
     ['--list', '--limit', '1e3'],
     ['--model', ' '],
     ['--unknown'],
     ['unexpected'],
-    ['--list', '--context', 'unknown'],
-    ['--list', '--effort', 'bogus'],
-    ['--list', '--judge-effort', 'bogus'],
-    ['--list', '--color', 'bogus'],
-    ['--list', '--progress', 'bogus'],
-    ['--list', '--width', '0'],
   ]) {
     assert.equal(invoke(root, args).status, 2, args.join(' '));
   }
+});
+
+test('View rejects flags outside its own definitions before validating display values', () => {
+  const args = ['--view', 'report.json', '--width', '0'];
+  for (const [extraArgs, error] of [
+    [['--root', ' '], /Unknown option '--root'/],
+    [['--model', 'candidate'], /Unknown option '--model'/],
+    [['--color', ' '], /Option must not be empty/],
+    [[], /width must be a positive integer/],
+  ] as const) {
+    const result = invoke('/missing/root', [...args, ...extraArgs]);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, error);
+  }
+});
+
+test('Help accepts its aliases and rejects flags from other commands', async () => {
+  const output: string[] = [];
+  const errors: string[] = [];
+  const dispatcher = new CliDispatcher(
+    { out: (text) => output.push(text), err: (text) => errors.push(text) },
+    () => assert.fail('Help must never create an agent'),
+  );
+
+  for (const flag of ['--help', '-h']) {
+    assert.equal(await dispatcher.execute([flag]), 0);
+    assert.match(output.pop() ?? '', /Usage: skill-evals/);
+  }
+
+  for (const [args, flag] of [
+    [['--help', '--root', 'skills'], '--root'],
+    [['--help', '--timeout', '30'], '--timeout'],
+    [['--help', '--timeout', 'bad'], '--timeout'],
+    [['--view', 'report.json', '--help'], '--view'],
+  ] as const) {
+    assert.equal(await dispatcher.execute([...args]), 2);
+    assert.equal(errors.pop(), `Skill eval error: Unknown option '${flag}'`);
+  }
+
+  for (const args of [['-hh'], ['-h', '-h'], ['--help', '--help']]) {
+    assert.equal(await dispatcher.execute(args), 2);
+    assert.equal(errors.pop(), 'Skill eval error: Pass either --help or -h on its own');
+  }
+
+  assert.deepEqual(output, []);
+  assert.deepEqual(errors, []);
+});
+
+test('CLI routing recognizes selector tokens without treating flag values as selectors', () => {
+  const factory = new CommandFactory({ out: assert.fail, err: assert.fail }, () => assert.fail());
+
+  for (const model of ['--help', '--view', '--list', '-h']) {
+    assert.ok(factory.create([`--model=${model}`]) instanceof EvaluationCommand);
+  }
+
+  assert.ok(factory.create(['-h']) instanceof HelpCommand);
+  assert.ok(factory.create(['--view=-h']) instanceof ViewCommand);
+  assert.ok(factory.create(['--root=--view', '--list']) instanceof ListCommand);
+  assert.throws(() => factory.create(['--view=report.json', '-hh']), /Unknown option '--view'/);
+  assert.throws(() => factory.create(['--view', '--help']), /Unknown option '--view'/);
+  assert.throws(() => factory.create(['--', '--help']), /Unexpected argument/);
+});
+
+test('List parses catalog flags and limit without CLI compatibility', () => {
+  const io = { out: assert.fail, err: assert.fail };
+  const args = ['--list', '--root', './examples/basic', '--limit', '1'];
+
+  assert.ok(ListCommand.fromInput(args, { io }) instanceof ListCommand);
+  assert.throws(
+    () => ListCommand.fromInput([...args, '--adapter', 'sdk'], { io }),
+    /Unknown option.*--adapter/,
+  );
+});
+
+test('List rejects evaluation and display flags and lists every match with a limit of one', async (t) => {
+  const root = await temporary(t);
+  const doc = jsonCase();
+  doc.evals.push(...jsonCase('second').evals);
+  await skill(root, 'routing', doc);
+
+  const all = invoke(root, ['--list']);
+  assert.equal(all.status, 0, all.stderr);
+  assert.match(all.stdout, /2 case\(s\); no agent calls\./);
+
+  const limited = invoke(root, ['--list', '--limit', '1']);
+  assert.equal(limited.status, 0, limited.stderr);
+  assert.equal(limited.stdout, all.stdout);
+
+  const unsupported = [
+    ['--timeout', '30'],
+    ['--timeout=30'],
+    ['--timeout', 'bad'],
+    ['--codex', '/missing/agent'],
+    ['--adapter', 'sdk'],
+    ['--color', 'always'],
+  ] as const;
+  for (const [flag, ...value] of unsupported) {
+    const rejected = invoke(root, ['--list', flag, ...value]);
+    assert.equal(rejected.status, 2);
+    assert.match(rejected.stderr, /Unknown option/);
+    assert.ok(rejected.stderr.includes(flag.replace(/=.*/, '')));
+    assert.equal(rejected.stdout, '');
+  }
+
+  const invalidLimit = invoke(root, ['--list', '--limit', '0']);
+  assert.equal(invalidLimit.status, 2);
+  assert.match(invalidLimit.stderr, /limit must be a positive integer/);
 });
 
 test('Bun executable ignores local dotenv files and prints plain phase progress when redirected', async (t) => {
   const { root, executable } = await setup(t),
     output = join(root, 'report.json');
   await writeFile(join(root, '.env'), 'FAKE_VERSION=unaudited\nFAKE_MODE=fail\n');
-  const env = { ...process.env };
+  const env = { ...process.env, ...syntheticAuthEnvironment(root) };
   delete env.FAKE_VERSION;
   delete env.FAKE_MODE;
   const execution = spawnSync(
-    cli,
+    resolve('bin/skill-evals'),
     [
       '--root',
       root,
@@ -121,6 +270,7 @@ test('SIGINT under Bun terminates the active call and saves an honest unscored i
   const { root, executable } = await setup(t),
     output = join(root, 'report.json'),
     log = join(root, 'calls.jsonl');
+  configureFakeCodex(executable, { FAKE_LOG: log, FAKE_DELAY_MS: '2000' });
   const child = spawn(
     process.execPath,
     [
@@ -138,7 +288,7 @@ test('SIGINT under Bun terminates the active call and saves an honest unscored i
       output,
     ],
     {
-      env: { ...process.env, FAKE_LOG: log, FAKE_DELAY_MS: '2000' },
+      env: { ...process.env, ...syntheticAuthEnvironment(root) },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -284,11 +434,13 @@ behaviors:
   const lines: string[] = [],
     output = join(root, 'report.json');
   assert.equal(
-    await run(['--root', root, '--model', 'candidate', '--output', output], {
-      out: (line) => lines.push(line),
-      err: (line) => assert.fail(line),
-      createAgent: () => agent,
-    }),
+    await new CliDispatcher(
+      {
+        out: (line) => lines.push(line),
+        err: (line) => assert.fail(line),
+      },
+      () => agent,
+    ).execute(['--root', root, '--model', 'candidate', '--output', output]),
     0,
   );
   const text = lines.join('\n');
@@ -319,11 +471,13 @@ test('model text cannot inject terminal controls and original response stays int
   const lines: string[] = [],
     output = join(root, 'report.json');
   assert.equal(
-    await run(['--root', root, '--model', 'candidate', '--output', output], {
-      out: (line) => lines.push(line),
-      err: (line) => assert.fail(line),
-      createAgent: () => agent,
-    }),
+    await new CliDispatcher(
+      {
+        out: (line) => lines.push(line),
+        err: (line) => assert.fail(line),
+      },
+      () => agent,
+    ).execute(['--root', root, '--model', 'candidate', '--output', output]),
     0,
   );
   const text = lines.join('\n');
@@ -349,11 +503,13 @@ test('input payload is the actual candidate prompt, including conversation and i
     lines: string[] = [],
     output = join(root, 'report.json');
   assert.equal(
-    await run(['--root', root, '--model', 'candidate', '--output', output, '--full-input'], {
-      out: (line) => lines.push(line),
-      err: (line) => assert.fail(line),
-      createAgent: () => agent,
-    }),
+    await new CliDispatcher(
+      {
+        out: (line) => lines.push(line),
+        err: (line) => assert.fail(line),
+      },
+      () => agent,
+    ).execute(['--root', root, '--model', 'candidate', '--output', output, '--full-input']),
     0,
   );
   const result = JSON.parse(await readFile(output, 'utf8')).results[0]!;
@@ -487,15 +643,13 @@ test('interruption preserves completed results and pending count in a valid atom
     return response;
   };
   const output = join(root, 'partial.json');
-  const code = await run(
-    ['--root', root, '--model', 'candidate', '--output', output],
+  const code = await new CliDispatcher(
     {
       out() {},
       err() {},
-      createAgent: () => agent,
     },
-    controller.signal,
-  );
+    () => agent,
+  ).execute(['--root', root, '--model', 'candidate', '--output', output], controller.signal);
   assert.equal(code, 2);
   const report: Report = JSON.parse(await readFile(output, 'utf8'));
   assert.equal(report.results.length, 1);
@@ -570,27 +724,26 @@ test('per-case focused context, explicit reasoning efforts and legacy fallback r
   const agent = fakeAgent(),
     output = join(root, 'report.json');
   assert.equal(
-    await run(
-      [
-        '--root',
-        root,
-        '--model',
-        'candidate',
-        '--context',
-        'focused',
-        '--effort',
-        'high',
-        '--judge-effort',
-        'medium',
-        '--output',
-        output,
-      ],
+    await new CliDispatcher(
       {
         out() {},
         err() {},
-        createAgent: () => agent,
       },
-    ),
+      () => agent,
+    ).execute([
+      '--root',
+      root,
+      '--model',
+      'candidate',
+      '--context',
+      'focused',
+      '--effort',
+      'high',
+      '--judge-effort',
+      'medium',
+      '--output',
+      output,
+    ]),
     0,
   );
   const report: Report = JSON.parse(await readFile(output, 'utf8'));
@@ -626,25 +779,24 @@ test('grader receives the candidate bundle with dependencies and only the refere
   const agent = fakeAgent(),
     output = join(root, 'report.json');
   assert.equal(
-    await run(
-      [
-        '--root',
-        root,
-        '--skill',
-        'routing',
-        '--model',
-        'candidate',
-        '--context',
-        'focused',
-        '--output',
-        output,
-      ],
+    await new CliDispatcher(
       {
         out() {},
         err: (text) => assert.fail(text),
-        createAgent: () => agent,
       },
-    ),
+      () => agent,
+    ).execute([
+      '--root',
+      root,
+      '--skill',
+      'routing',
+      '--model',
+      'candidate',
+      '--context',
+      'focused',
+      '--output',
+      output,
+    ]),
     0,
   );
   const report: Report = JSON.parse(await readFile(output, 'utf8'));
@@ -670,4 +822,165 @@ test('command builder rejects missing or invalid effort instead of emitting unde
   assert.throws(() => agent.command('model', 'response'), /Invalid reasoning effort/);
   assert.throws(() => agent.command('model', 'response', 'unknown'), /Invalid reasoning effort/);
   assert.ok(agent.command('model', 'response', 'high').includes('model_reasoning_effort="high"'));
+});
+
+for (const adapter of ['cli', 'sdk'] as const) {
+  test(`${adapter}: missing dedicated login exits before Codex or report creation`, async (t) => {
+    const { root, executable } = await setup(t);
+    const signedOut = join(root, 'signed-out');
+    const output = join(root, 'report.json');
+    const log = join(root, 'calls.jsonl');
+    const result = invoke(
+      root,
+      ['--adapter', adapter, '--codex', executable, '--model', 'synthetic', '--output', output],
+      { XDG_DATA_HOME: signedOut, FAKE_LOG: log, CODEX_API_KEY: 'ignored-synthetic-key' },
+    );
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /skill-evals auth login/);
+    assert.doesNotMatch(result.stderr, /ignored-synthetic-key/);
+    await assert.rejects(stat(output), { code: 'ENOENT' });
+    await assert.rejects(stat(log), { code: 'ENOENT' });
+  });
+
+  test(`${adapter}: invalid UTF-8 and combined oversized output are unscored`, async (t) => {
+    const { root, executable } = await setup(t);
+
+    for (const [mode, error] of [
+      ['invalid-utf8', /invalid or incomplete output/],
+      ['oversize', /output exceeded 2097152 bytes/],
+    ] as const) {
+      const output = join(root, mode + '.json');
+      const result = invoke(
+        root,
+        ['--adapter', adapter, '--codex', executable, '--model', 'synthetic', '--output', output],
+        { FAKE_MODE: mode },
+      );
+
+      assert.equal(result.status, 2);
+      const report: Report = JSON.parse(await readFile(output, 'utf8'));
+      assert.equal(report.results[0]!.score, null);
+      assert.match(report.results[0]!.error!, error);
+    }
+  });
+
+  test(`${adapter}: permanent judge refresh failure saves a partial report and stops later calls`, async (t) => {
+    const { root, executable } = await setup(t);
+    const doc = jsonCase();
+    doc.evals.push({ ...doc.evals[0], id: 'later' });
+    await skill(root, 'routing', doc);
+
+    const output = join(root, 'report.json');
+    const log = join(root, 'calls.jsonl');
+    const result = invoke(
+      root,
+      ['--adapter', adapter, '--codex', executable, '--model', 'synthetic', '--output', output],
+      { FAKE_LOG: log, FAKE_MODE: 'refresh-failed' },
+    );
+
+    assert.equal(result.status, 2);
+    assert.match(result.stdout, /skill-evals auth login/);
+    const json = await readFile(output, 'utf8');
+    assert.doesNotMatch(json + result.stderr + result.stdout, /synthetic-sensitive-diagnostic/);
+    const report: Report = JSON.parse(json);
+    assert.equal(report.finished_at, undefined);
+    assert.equal(report.summary!.pending, 1);
+    assert.equal(report.results[0]!.response, 'Routine. Keep this bounded.');
+    assert.equal(report.results[0]!.error_stage, 'judge');
+    assert.equal(report.results[0]!.score, null);
+    assert.equal((await readFile(log, 'utf8')).trim().split('\n').length, 2);
+
+    const replay = invoke(root, ['--view', output, '--ui', 'plain'], {
+      XDG_DATA_HOME: join(root, 'signed-out'),
+    });
+    assert.equal(replay.status, 0, replay.stderr);
+    assert.match(replay.stdout, /1 pending/);
+  });
+}
+
+test('SDK invokes native Codex for both roles with fresh isolated contexts and the shared lease', async (t) => {
+  const { root, executable } = await setup(t);
+  const output = join(root, 'report.json');
+  const log = join(root, 'calls.jsonl');
+  const result = invoke(
+    root,
+    [
+      '--adapter',
+      'sdk',
+      '--codex',
+      executable,
+      '--model',
+      'candidate',
+      '--judge-model',
+      'judge',
+      '--effort',
+      'high',
+      '--judge-effort',
+      'medium',
+      '--output',
+      output,
+    ],
+    { FAKE_LOG: log, OPENAI_API_KEY: 'ignored-key', OPENAI_BASE_URL: 'ignored-endpoint' },
+  );
+
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(report.sdk_version, '0.165.0');
+  assert.equal(report.isolation_profile, 'dedicated-chatgpt-v1');
+  assert.equal(report.results[0]!.status, 'passed');
+
+  const calls = (await readFile(log, 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.equal(calls.length, 2);
+  assert.notEqual(calls[0].cwd, calls[1].cwd);
+  const store = join(await realpath(root), 'skill-evals', 'codex-auth');
+  const lock = await stat(join(store, '.auth.lock'));
+  for (const [i, call] of calls.entries()) {
+    assert.equal(call.auth, join(store, 'auth.json'));
+    assert.equal(call.lock, lock.ino);
+    assert.equal(call.env.OPENAI_API_KEY, undefined);
+    assert.equal(call.env.OPENAI_BASE_URL, undefined);
+    assert.ok(call.args.includes('--ephemeral'));
+    assert.ok(call.args.includes('project_doc_max_bytes=0'));
+    assert.equal(call.args.includes('--output-schema'), i === 1);
+    assert.ok(call.args.includes(`model_reasoning_effort="${i === 0 ? 'high' : 'medium'}"`));
+    await assert.rejects(stat(call.cwd), { code: 'ENOENT' });
+  }
+});
+
+test('CLI and SDK distinguish renewal in place from an unexpected credential replacement', async (t) => {
+  const { root, executable } = await setup(t);
+  const doc = jsonCase();
+  doc.evals.push({ ...doc.evals[0], id: 'later' });
+  await skill(root, 'routing', doc);
+  const credentials = join(root, 'skill-evals', 'codex-auth', 'auth.json');
+
+  for (const [adapter, mode] of [
+    ['cli', 'rotate'],
+    ['sdk', 'replace-login'],
+  ] as const) {
+    const output = join(root, adapter + '.json');
+    const log = join(root, adapter + '.calls');
+    const result = invoke(
+      root,
+      ['--adapter', adapter, '--codex', executable, '--model', 'synthetic', '--output', output],
+      { FAKE_MODE: mode, FAKE_LOG: log },
+    );
+    const report: Report = JSON.parse(await readFile(output, 'utf8'));
+
+    if (mode === 'rotate') {
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(report.summary!.passed, 2);
+    } else {
+      assert.equal(result.status, 2, result.stdout + result.stderr);
+      assert.equal(report.results[0]!.error_reason, 'credential-state-changed');
+      assert.equal(report.summary!.pending, 1);
+      assert.equal((await readFile(log, 'utf8')).trim().split('\n').length, 1);
+    }
+
+    const updated = JSON.parse(await readFile(credentials, 'utf8'));
+    assert.equal(updated.tokens.refresh_token, 'synthetic-renewed-refresh');
+  }
 });

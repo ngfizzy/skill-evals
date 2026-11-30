@@ -3,7 +3,7 @@ import { lstat, open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { isSameFile } from '../../utils/index.ts';
+import { isSameFile } from '../../lib/common/index.ts';
 import { AuthError } from '../contracts/errors.ts';
 import type { AuthStoreLocation, CredentialLease } from '../contracts/types.ts';
 
@@ -87,6 +87,16 @@ export class CredentialLock implements CredentialLease {
         closeSync(fd);
       },
     };
+  }
+
+  // The outer caller can reclaim an unclaimed workspace after a launcher dies.
+  // A claimed record is left in place until the guardian verifies cleanup.
+  static async finishWorkspace(store: AuthStoreLocation, workspace: string): Promise<void> {
+    try {
+      await AuthCleanup.finish(store, workspace);
+    } catch {
+      await CredentialLock.recoverWorkspace(store, workspace);
+    }
   }
 
   // A new lease proves nobody holds the inherited descriptor. An active guardian

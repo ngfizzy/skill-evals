@@ -1,5 +1,5 @@
 import { message, singleLine } from '../../lib/common/index.ts';
-import type { ReportCheckpoint } from '../../report/index.ts';
+import type { ReportCheckpoint } from '../../evaluation/report/index.ts';
 
 import type { RunDisplay, TerminalIO } from '../common/index.ts';
 

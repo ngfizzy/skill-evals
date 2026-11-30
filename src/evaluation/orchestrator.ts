@@ -1,5 +1,5 @@
+import type { CaseResult } from './common/schemas.ts';
 import { applyGrading, createCaseResult } from './helpers.ts';
-import type { CaseResult } from './schemas.ts';
 import type { EvaluateOptions, EvaluationRoles, PreparedCase } from './types.ts';
 
 export class EvaluationOrchestrator {
@@ -18,7 +18,13 @@ export class EvaluationOrchestrator {
     });
 
     const result = createCaseResult(prepared, operated.prompt);
-    if ('error' in operated) return { ...result, error: operated.error, error_stage: 'candidate' };
+    if ('error' in operated)
+      return {
+        ...result,
+        error: operated.error,
+        ...(operated.error_reason && { error_reason: operated.error_reason }),
+        error_stage: 'candidate',
+      };
 
     const { response } = operated;
     const graded = await this.roles.judge.judge({

@@ -15,7 +15,12 @@ import { isAbsolute, join, resolve } from 'node:path';
 
 import { z } from 'zod';
 
-import { ensureDirectory, isSameFile, readUpTo } from '../../utils/index.ts';
+import {
+  ensureDirectory,
+  isSameFile,
+  readUpTo,
+  type FileIdentity,
+} from '../../lib/common/index.ts';
 import { AuthError } from '../contracts/errors.ts';
 import type { AuthState, AuthStoreLocation } from '../contracts/types.ts';
 
@@ -42,11 +47,17 @@ const chatgptCredentialsSchema = z.object({
   auth_mode: z.literal('chatgpt'),
   OPENAI_API_KEY: z.union([z.null(), z.literal('')]).optional(),
   tokens: z.object({
+    account_id: z.string().nullish(),
     id_token: z.string().min(1),
     access_token: z.string().min(1),
     refresh_token: z.string().min(1),
   }),
 });
+
+interface EvaluationIdentity extends FileIdentity {
+  account: string | undefined;
+  subject: string | undefined;
+}
 
 export class AuthStore {
   constructor(readonly location: AuthStoreLocation) {}
@@ -81,6 +92,43 @@ export class AuthStore {
   // Call only while the store lease is held. Token values never leave this boundary.
   async inspectCredentials(): Promise<AuthState> {
     return (await this.readCredentials()) === undefined ? 'signed-out' : 'signed-in';
+  }
+
+  async evaluationIdentity(): Promise<EvaluationIdentity | undefined> {
+    const before = await lstat(this.location.authFile).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined;
+      throw new AuthError('invalid-store');
+    });
+
+    const text = await this.readCredentials();
+    if (!before && text === undefined) return undefined;
+    const after = await lstat(this.location.authFile).catch(() => {
+      throw new AuthError('invalid-store');
+    });
+
+    if (!before || text === undefined || !isSameFile(before, after))
+      throw new AuthError('invalid-store');
+
+    const { tokens } = chatgptCredentialsSchema.parse(JSON.parse(text));
+
+    return {
+      dev: before.dev,
+      ino: before.ino,
+      account: tokens.account_id ?? undefined,
+      subject: tokenSubject(tokens.id_token),
+    };
+  }
+
+  async verifyEvaluationIdentity(before: EvaluationIdentity): Promise<void> {
+    const after = await this.evaluationIdentity();
+
+    if (
+      !after ||
+      !isSameFile(before, after) ||
+      before.account !== after.account ||
+      before.subject !== after.subject
+    )
+      throw new AuthError('invalid-store');
   }
 
   // Run after the login processes have stopped. The replacement is staged in the
@@ -193,5 +241,17 @@ export class AuthStore {
       throw new AuthError('invalid-store');
 
     return new TextDecoder('utf-8', { fatal: true }).decode(contents);
+  }
+}
+
+function tokenSubject(token: string): string | undefined {
+  const payload = token.split('.')[1];
+  if (!payload) return undefined;
+
+  try {
+    const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return typeof sub === 'string' ? sub : undefined;
+  } catch {
+    return undefined;
   }
 }

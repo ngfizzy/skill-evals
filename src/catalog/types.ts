@@ -1,5 +1,6 @@
 import type { Criterion } from '../evaluation/index.ts';
-import type { SkillRoot } from '../sources/index.ts';
+
+import type { SkillRoot } from './sources/index.ts';
 
 export interface Skill {
   root: SkillRoot;
@@ -8,6 +9,16 @@ export interface Skill {
 
 export interface CatalogLoadOptions {
   readonly loadSkills?: readonly string[];
+}
+
+export interface CatalogInput extends CatalogLoadOptions {
+  readonly roots: readonly string[];
+}
+
+export interface CatalogSelection {
+  readonly skills: readonly string[];
+  readonly cases: readonly string[];
+  readonly limit?: number;
 }
 
 export interface EvalSource {

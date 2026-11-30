@@ -1,5 +1,5 @@
 import type { CaseResult, EvaluationCase, EvaluationPhase } from '../../evaluation/index.ts';
-import type { ReportCheckpoint } from '../../report/index.ts';
+import type { ReportCheckpoint } from '../../evaluation/report/index.ts';
 
 export interface RunDisplay {
   phase(entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void;

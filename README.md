@@ -1,7 +1,7 @@
 # skill-evals
 
 [![CI][ci-badge]][ci-workflow] [![MIT license][license-badge]][license]
-[![Bun 1.4.4 or newer][bun-badge]][bun]
+[![Bun 1.4.4][bun-badge]][bun]
 
 Test how an agent responds when given a skill and a simulated scenario. Each case runs a fresh Codex
 candidate session, then a separate judge session checks every criterion. Reports preserve responses,
@@ -16,10 +16,11 @@ error, never a candidate fail.
 
 ## Quickstart
 
-Requires Bun 1.4.4+ on macOS or Linux. Installation includes OpenAI's official `@openai/codex` at
-**0.165.0**, the audited version used for live runs. The runner uses that copy by default and reads
-the existing Codex authentication. Use `--codex PATH` to select a different copy of the same
-version. Offline listing and tests do not require authentication or model calls.
+Requires Bun 1.4.4 on audited macOS and Linux targets. Installation includes OpenAI's official
+`@openai/codex` at **0.165.0**, the audited version used for live runs. The runner uses that copy by
+default and reads the dedicated ChatGPT evaluation login. Use `--codex PATH` to select a different
+native executable of the same audited version. The direct CLI adapter is the default. Offline
+listing and tests do not require authentication or model calls.
 
 This is a release candidate. The npm name is provisional and no registry installation is available
 yet. Install dependencies and a local tarball:
@@ -34,7 +35,15 @@ skill-evals --help
 skill-evals --root ./examples/basic --list
 ```
 
-From the checkout, run `bun run start --help` or `bun --no-env-file --no-install src/cli.ts --help`.
+Run `skill-evals auth login` before your first evaluation.
+
+From the checkout, either command shows help.
+
+```sh
+bun run start --help
+bun --no-env-file --no-install src/main.ts --help
+```
+
 Application code, tests and scripts are TypeScript; no generated JavaScript build is needed. Bun
 must also be installed wherever the packaged CLI runs. npm is used only for tarball
 packaging/installation checks. Run one synthetic case, choosing a model available to your Codex
@@ -42,7 +51,7 @@ account:
 
 ```sh
 skill-evals --root ./examples/basic --case routing/behavior-1 \
-  --limit 1 --model YOUR_MODEL --judge-model YOUR_JUDGE_MODEL \
+  --limit 1 --adapter sdk --model YOUR_MODEL --judge-model YOUR_JUDGE_MODEL \
   --output /tmp/synthetic-evaluation.json
 ```
 
@@ -54,7 +63,7 @@ part of `bun test`.
 
 Use `skill-evals auth login` to create a dedicated ChatGPT login. The command prints the official
 sign-in URL. Use `skill-evals auth status` to check the local store and `skill-evals auth logout` to
-remove its credentials. Evaluation runs still use the existing Codex login. See the
+remove its credentials. Use `--adapter cli` to compare the direct adapter with the SDK. See the
 [authentication store and supported platforms](docs/adapter.md#dedicated-authentication-service).
 
 ## Cases and dependencies
@@ -196,15 +205,16 @@ memory, delegation and other audited capabilities are disabled through CLI flags
 Unexpected tool or unknown event types invalidate the case. Prompt instructions reinforce these
 controls; they are not the enforcement mechanism.
 
-Automatic Bun `.env` loading and dependency auto-install are disabled in the project configuration
-and packaged executable. Explicit inherited environment variables remain available; credentials
-still belong to Codex.
+Automatic Bun `.env` loading and dependency auto-install are disabled. Evaluation subprocesses
+receive an explicit environment allowlist. Both adapters use the dedicated login; API keys and the
+everyday Codex login are excluded. A permanent refresh failure stops the run and saves its partial
+report. The error includes the command to sign in again.
 
-Authentication still comes from the existing Codex account. Codex and its model service remain
-trusted dependencies. A read-only sandbox alone would allow reads; the disabled tool capabilities
-are essential. Managed host policy may prevent an isolated run; such a failure is an error. This is
-not an OS isolation boundary for a malicious executable or hostile concurrent writers. Use trusted
-local roots and an authenticated CLI you trust. See [adapter design](docs/adapter.md).
+Codex and its model service remain trusted dependencies. A read-only sandbox alone would allow
+reads; the disabled tool capabilities are essential. Managed host policy may prevent an isolated
+run; such a failure is an error. This is not an OS isolation boundary for a malicious executable or
+hostile concurrent writers. Use trusted local roots and an authenticated CLI you trust. See
+[adapter design](docs/adapter.md).
 
 Reports contain the full candidate prompt, scenario text, private source paths, responses and
 grading. Files use mode `0600`, new report directories use `0700`, and report snapshots are replaced
@@ -258,5 +268,5 @@ MIT. See [LICENSE](LICENSE).
 [ci-workflow]: https://github.com/ngfizzy/skill-evals/actions/workflows/ci.yml
 [license-badge]: https://img.shields.io/github/license/ngfizzy/skill-evals
 [license]: LICENSE
-[bun-badge]: https://img.shields.io/badge/Bun-%3E%3D1.4.4-black?logo=bun
+[bun-badge]: https://img.shields.io/badge/Bun-1.4.4-black?logo=bun
 [bun]: https://bun.sh

@@ -1,10 +1,22 @@
-import type { RunDisplay } from '../display/index.ts';
-import type { Judge } from '../judge/index.ts';
-import type { Operator } from '../operator/index.ts';
-import type { ReportCheckpoint, ReportWriter } from '../report/index.ts';
+import type { CatalogInput, CatalogSelection } from '../catalog/index.ts';
+import type { ReportCheckpoint, ReportWriter } from './report/index.ts';
 
+import type { CaseResult, EvaluationCase } from './common/schemas.ts';
+import type { Judge } from './judge/judge.ts';
+import type { Operator } from './operator/operator.ts';
 import type { EvaluationOrchestrator } from './orchestrator.ts';
-import type { CaseResult, EvaluationCase } from './schemas.ts';
+
+export interface EvaluationRequest {
+  catalog: CatalogInput;
+  selection: CatalogSelection;
+  context: 'full' | 'focused';
+  model: string;
+  effort: string;
+  judgeModel?: string;
+  judgeEffort: string;
+  timeout: number;
+  output?: string;
+}
 
 export type EvaluationPhase = 'candidate' | 'judge';
 
@@ -24,10 +36,14 @@ export interface EvaluateOptions {
   onPhase?: (phase: EvaluationPhase) => void;
 }
 
-export interface EvaluationRunnerDependencies {
+export interface EvaluationCallbacks {
+  onPhase(entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void;
+  onCaseSaved(result: Readonly<CaseResult>, checkpoint: ReportCheckpoint): void;
+}
+
+export interface EvaluationRunnerDependencies extends EvaluationCallbacks {
   orchestrator: Pick<EvaluationOrchestrator, 'evaluate'>;
   writer: Pick<ReportWriter, 'write'>;
-  display: Pick<RunDisplay, 'phase' | 'caseSaved'>;
 }
 
 export interface EvaluationRunOptions {

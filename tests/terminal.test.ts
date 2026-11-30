@@ -1,12 +1,16 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 
-import { formatCaseResult } from '../src/display/output.ts';
-import { withSummary } from '../src/report/index.ts';
-import { TerminalRenderer } from '../src/display/terminal.ts';
+import {
+  selectRunDisplay,
+  type DisplayOptions,
+  type TerminalCapabilities,
+  type TerminalIO,
+} from '../src/display/index.ts';
+import { formatCaseResult } from '../src/display/modes/plain/format.ts';
+import { PlainRunDisplay } from '../src/display/runners/modes/plain.ts';
 import type { CaseResult, EvaluationCase } from '../src/evaluation/index.ts';
-import type { Options } from '../src/runner/index.ts';
-import type { TerminalCapabilities, TerminalIO } from '../src/display/index.ts';
+import { withSummary } from '../src/evaluation/report/index.ts';
 
 import { reportFixture } from './helpers/fixture.ts';
 
@@ -38,7 +42,10 @@ const result: CaseResult = {
 };
 const strip = (text: string): string => text.replace(/\u001b\[[0-9;]*m/g, '');
 
-function capture(overrides: Partial<TerminalCapabilities> = {}, options: Partial<Options> = {}) {
+function capture(
+  overrides: Partial<TerminalCapabilities> = {},
+  options: Partial<DisplayOptions> = {},
+) {
   const out: string[] = [],
     err: string[] = [],
     status: string[] = [];
@@ -54,11 +61,37 @@ function capture(overrides: Partial<TerminalCapabilities> = {}, options: Partial
       ...overrides,
     },
   };
-  const renderer = new TerminalRenderer(io, { color: 'auto', progress: 'auto', ...options });
+  const renderer = new PlainRunDisplay(io, { color: 'auto', progress: 'auto', ...options });
   const initial = withSummary(reportFixture(2));
   const report = withSummary({ ...initial, results: [result] });
   return { renderer, out, err, status, initial, report };
 }
+
+test('plain display returns a PlainRunDisplay with detached lifecycle callbacks', async () => {
+  const out: string[] = [];
+  const err: string[] = [];
+  const open = selectRunDisplay(
+    { ui: 'plain', color: 'never', progress: 'plain', fullInput: false },
+    { out: (text) => out.push(text), err: (text) => err.push(text) },
+    () => {},
+    new AbortController().signal,
+  );
+  const initialCheckpoint = withSummary(reportFixture());
+  const checkpoint = withSummary({ ...initialCheckpoint, results: [result] });
+  const display = await open({ initialCheckpoint, entries: [result], path: 'report.json' });
+  assert.ok(display instanceof PlainRunDisplay);
+
+  const { phase, caseSaved, finish, dispose } = display;
+  phase(result, 'candidate');
+  caseSaved(result, checkpoint);
+  await finish(checkpoint);
+  await dispose();
+
+  assert.match(err.join('\n'), /operator running/);
+  assert.match(out.join('\n'), /Report: report\.json/);
+  assert.ok(out.join('\n').includes(result.response!));
+  assert.match(out.join('\n'), /1 passed, 0 failed, 0 errors, 0 pending/);
+});
 
 test('color styles only owned labels; full payload, response and evidence survive narrow wrapping', () => {
   assert.equal(

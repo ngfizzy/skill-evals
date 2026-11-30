@@ -2,16 +2,13 @@ import test from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  EvaluationOrchestrator,
-  EvaluationRunner,
-  type PreparedCase,
-} from '../src/evaluation/index.ts';
-import { Judge } from '../src/judge/index.ts';
-import { Operator } from '../src/operator/index.ts';
-import { withSummary } from '../src/report/index.ts';
-import type { ReportCheckpoint } from '../src/report/index.ts';
-import type { Agent } from '../src/adaptors/index.ts';
+import { EvaluationRunner } from '../src/evaluation/batch-runner.ts';
+import type { Agent } from '../src/evaluation/common/agent.ts';
+import type { PreparedCase } from '../src/evaluation/index.ts';
+import { Judge } from '../src/evaluation/judge/judge.ts';
+import { Operator } from '../src/evaluation/operator/operator.ts';
+import { EvaluationOrchestrator } from '../src/evaluation/orchestrator.ts';
+import { withSummary, type ReportCheckpoint } from '../src/evaluation/report/index.ts';
 
 import { loadLocalCatalog, fakeAgent, reportFixture, skill, temporary } from './helpers/fixture.ts';
 
@@ -59,10 +56,8 @@ test('a failed checkpoint prevents result notification and further model calls',
         throw failure;
       },
     },
-    display: {
-      phase() {},
-      caseSaved: () => assert.fail('Failed checkpoint must not notify the display'),
-    },
+    onPhase() {},
+    onCaseSaved: () => assert.fail('Failed checkpoint must not notify the display'),
   });
   await assert.rejects(
     evaluator.run({
@@ -92,13 +87,11 @@ test('the display receives each saved checkpoint and earlier snapshots stay stab
         written.push(checkpoint);
       },
     },
-    display: {
-      phase() {},
-      caseSaved(result, checkpoint) {
-        assert.equal(checkpoint, written.at(-1));
-        assert.equal(result, checkpoint.results.at(-1));
-        displayed.push(checkpoint);
-      },
+    onPhase() {},
+    onCaseSaved(result, checkpoint) {
+      assert.equal(checkpoint, written.at(-1));
+      assert.equal(result, checkpoint.results.at(-1));
+      displayed.push(checkpoint);
     },
   });
   const finalCheckpoint = await evaluator.run({

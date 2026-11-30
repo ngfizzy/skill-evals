@@ -1,4 +1,4 @@
-import type { ReportCheckpoint } from '../../../report/index.ts';
+import type { ReportCheckpoint } from '../../../evaluation/report/index.ts';
 
 import type { DisplayOptions } from '../types.ts';
 

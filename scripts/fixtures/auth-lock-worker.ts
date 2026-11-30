@@ -4,7 +4,7 @@
 // Usage: auth-lock-worker.ts <store-json> <workspace> <codex-executable> <response-path> <mock-port>
 import { spawn } from 'node:child_process';
 
-import { CodexAgent } from '../../src/adaptors/codex.ts';
+import { CodexAgent } from '../../src/evaluation/runtime/codex-agent.ts';
 import { createAuthContext } from '../../src/auth/runtime/context.ts';
 import { CredentialLock } from '../../src/auth/credentials/lock.ts';
 import type { AuthStoreLocation } from '../../src/auth/contracts/types.ts';

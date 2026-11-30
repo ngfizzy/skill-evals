@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { singleLine } from '../../../../../../lib/common/index.ts';
-import type { Summary } from '../../../../../../report/index.ts';
+import type { Summary } from '../../../../../../evaluation/report/index.ts';
 import { useTheme } from '../../../hooks/use-theme.ts';
 import { BOLD, borderInk, ink } from '../../../theme.ts';
 import { CASE_STATUS, progressCells } from '../../../view-model.ts';
