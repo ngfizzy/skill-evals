@@ -9,6 +9,10 @@ existing boundaries. Preserve the response-only protocol and keep malformed grad
 candidate failure. Fail closed when the Codex isolation surface has not been audited for a new CLI
 version.
 
+Code under `src/lib/` may depend on other library code and external packages. Keep imports of
+application code, including type-only imports, on the application side. Pass application context and
+operations through library input contracts.
+
 Author application code, tests and maintenance scripts in TypeScript with explicit `.ts` or `.tsx`
 imports. Run directly with Bun; do not restore a generated JavaScript source tree. Keep Bun's
 automatic environment-file loading disabled. Use Prettier's 100-column target across the repository.
