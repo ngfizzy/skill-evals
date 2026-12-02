@@ -1,7 +1,5 @@
 import type { EventEmitter } from 'node:events';
 
-import { CodexAgent } from '../evaluation/runtime/codex-agent.ts';
-
 import { consoleIO } from './console-io.ts';
 import { CliDispatcher } from './dispatch.ts';
 
@@ -15,10 +13,7 @@ export async function runCli(args: string[]): Promise<number> {
   processEvents.on('SIGTERM', interrupt);
 
   try {
-    const cli = new CliDispatcher(
-      consoleIO,
-      ({ codex, timeout, adapter }) => new CodexAgent(codex, timeout, adapter),
-    );
+    const cli = new CliDispatcher(consoleIO);
     return await cli.execute(args, controller.signal);
   } finally {
     processEvents.off('SIGINT', interrupt);

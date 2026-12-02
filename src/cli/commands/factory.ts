@@ -4,32 +4,20 @@ import type { TerminalIO } from '../../display/index.ts';
 
 import { AuthCommand } from './auth/index.ts';
 import type { CommandContext, CommandProvider, Runnable } from './common/index.ts';
-import {
-  EvaluationCommand,
-  type CreateCliAgent,
-  type EvaluationCommandContext,
-} from './evaluate/index.ts';
+import { EvaluationCommand } from './evaluate/index.ts';
 import { HelpCommand, helpFlags } from './help/index.ts';
 import { ListCommand } from './list/index.ts';
 import { ViewCommand } from './view/index.ts';
 
 export class CommandFactory {
-  constructor(
-    private readonly io: TerminalIO,
-    private readonly createAgent: CreateCliAgent,
-  ) {}
+  constructor(private readonly io: TerminalIO) {}
 
   create(args: string[], signal?: AbortSignal): Runnable {
     const context: CommandContext = { io: this.io, ...(signal && { signal }) };
     if (args[0] === 'auth') return commands.auth.fromInput(args.slice(1), context);
 
     const mode = CommandFactory.selectCommandMode(args);
-    if (mode !== 'evaluate') return commands[mode].fromInput(args, context);
-
-    return commands.evaluate.fromInput(args, {
-      ...context,
-      createAgent: (agentOptions) => this.createAgent(agentOptions),
-    });
+    return commands[mode].fromInput(args, context);
   }
 
   private static selectCommandMode(
@@ -60,10 +48,4 @@ const commands = {
   view: ViewCommand,
   list: ListCommand,
   evaluate: EvaluationCommand,
-} satisfies {
-  auth: CommandProvider<readonly string[]>;
-  help: CommandProvider<readonly string[]>;
-  view: CommandProvider<readonly string[]>;
-  list: CommandProvider<readonly string[]>;
-  evaluate: CommandProvider<readonly string[], EvaluationCommandContext>;
-};
+} satisfies Record<string, CommandProvider<readonly string[]>>;

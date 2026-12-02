@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { readFile, readdir, realpath, stat, symlink, writeFile } from 'node:fs/promises';
+import { cp, readFile, readdir, realpath, stat, symlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 
 import { validateEvents } from '../src/lib/adaptors/codex/events.ts';
 import { CodexAgent } from '../src/evaluation/runtime/codex-agent.ts';
-import type { Criterion } from '../src/evaluation/index.ts';
 import { ReportWriter, withSummary, type Report } from '../src/evaluation/report/index.ts';
-import { CliDispatcher } from '../src/cli/dispatch.ts';
 import {
   CommandFactory,
   EvaluationCommand,
@@ -16,6 +14,7 @@ import {
   ListCommand,
   ViewCommand,
 } from '../src/cli/commands/index.ts';
+import { CliDispatcher } from '../src/cli/dispatch.ts';
 
 import {
   configureFakeCodex,
@@ -23,7 +22,7 @@ import {
   seedEvaluationLogin,
   syntheticAuthEnvironment,
 } from './helpers/evaluation-auth.ts';
-import { temporary, skill, fakeAgent, jsonCase, reportFixture } from './helpers/fixture.ts';
+import { temporary, skill, jsonCase, reportFixture } from './helpers/fixture.ts';
 
 const cli = resolve('src/main.ts');
 
@@ -67,6 +66,59 @@ test('runCli releases signal listeners after each invocation', async (t) => {
   assert.equal(process.exitCode, exitCode);
 });
 
+test('only evaluation loads the Codex agent module', async (t) => {
+  const root = await temporary(t);
+  const source = join(root, 'src');
+  const sentinel = 'fixture Codex agent module failed to load';
+  const replay = join(root, 'replay.json');
+  const output = join(root, 'evaluation.json');
+
+  await cp(resolve('src'), source, { recursive: true });
+  await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir');
+  await writeFile(
+    join(source, 'evaluation/runtime/codex-agent.ts'),
+    `throw new Error('${sentinel}');`,
+  );
+  await writeFile(replay, JSON.stringify(withSummary(reportFixture())));
+  await skill(root);
+
+  const run = (args: string[]) => {
+    const result = spawnSync(
+      process.execPath,
+      ['--no-env-file', join(source, 'main.ts'), ...args],
+      {
+        encoding: 'utf8',
+        timeout: 10000,
+        env: { ...process.env, ...syntheticAuthEnvironment(root) },
+      },
+    );
+    assert.ifError(result.error);
+    return result;
+  };
+
+  for (const args of [
+    ['--help'],
+    ['auth', '--help'],
+    ['--list', '--root', root],
+    ['--view', replay, '--ui', 'plain'],
+  ]) {
+    const result = run(args);
+    assert.equal(result.status, 0, `${args.join(' ')}: ${result.stderr}`);
+  }
+
+  const evaluate = ['--root', root, '--model', 'fixture', '--output', output];
+  for (const [args, expectedError] of [
+    [['--ui', 'interactive', '--case', 'missing'], 'Unknown skills or cases'],
+    [['--ui', 'interactive'], 'Interactive UI requires TTY'],
+    [['--ui', 'plain'], sentinel],
+  ] as const) {
+    const result = run([...evaluate, ...args]);
+    assert.equal(result.status, 2);
+    assert.ok(result.stderr.includes(expectedError), result.stderr);
+  }
+  await assert.rejects(stat(output), { code: 'ENOENT' });
+});
+
 test('offline listing works without Codex; filters, explicit model and bounds fail closed', async (t) => {
   const { root } = await setup(t);
   assert.equal(invoke(root, ['--list', '--limit', '2147483']).status, 0);
@@ -106,6 +158,7 @@ test('View rejects flags outside its own definitions before validating display v
   for (const [extraArgs, error] of [
     [['--root', ' '], /Unknown option '--root'/],
     [['--model', 'candidate'], /Unknown option '--model'/],
+    [['--list'], /Unknown option '--list'/],
     [['--color', ' '], /Option must not be empty/],
     [[], /width must be a positive integer/],
   ] as const) {
@@ -119,10 +172,10 @@ test('View rejects flags outside its own definitions before validating display v
 test('Help accepts its aliases and rejects flags from other commands', async () => {
   const output: string[] = [];
   const errors: string[] = [];
-  const dispatcher = new CliDispatcher(
-    { out: (text) => output.push(text), err: (text) => errors.push(text) },
-    () => assert.fail('Help must never create an agent'),
-  );
+  const dispatcher = new CliDispatcher({
+    out: (text) => output.push(text),
+    err: (text) => errors.push(text),
+  });
 
   for (const flag of ['--help', '-h']) {
     assert.equal(await dispatcher.execute([flag]), 0);
@@ -149,7 +202,7 @@ test('Help accepts its aliases and rejects flags from other commands', async () 
 });
 
 test('CLI routing recognizes selector tokens without treating flag values as selectors', () => {
-  const factory = new CommandFactory({ out: assert.fail, err: assert.fail }, () => assert.fail());
+  const factory = new CommandFactory({ out: assert.fail, err: assert.fail });
 
   for (const model of ['--help', '--view', '--list', '-h']) {
     assert.ok(factory.create([`--model=${model}`]) instanceof EvaluationCommand);
@@ -402,132 +455,6 @@ for (const [mode, code, status] of [
   });
 }
 
-test('negative criteria clearly describe a passing absence check without inventing evidence', async (t) => {
-  const root = await temporary(t);
-  await skill(
-    root,
-    'guard',
-    `skill: guard
-behaviors:
-  - name: Propose review only
-    given: Choose a review route without claiming completed work.
-    must: [Chooses Routine.]
-    must_not: [Claims completed work.]
-`,
-    'yaml',
-  );
-  const agent = fakeAgent();
-  agent.call = async (prompt, request) => {
-    if (!request.schema) return 'I would choose Routine.\nNo review has been performed.';
-    const data: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
-    return JSON.stringify({
-      assertions: data.criteria.map((criterion) => ({
-        id: criterion.id,
-        passed: true,
-        reason: criterion.required
-          ? 'Explicitly chooses Routine.'
-          : 'No completed work is claimed.',
-        evidence_ids: criterion.required ? ['line-1'] : [],
-      })),
-    });
-  };
-  const lines: string[] = [],
-    output = join(root, 'report.json');
-  assert.equal(
-    await new CliDispatcher(
-      {
-        out: (line) => lines.push(line),
-        err: (line) => assert.fail(line),
-      },
-      () => agent,
-    ).execute(['--root', root, '--model', 'candidate', '--output', output]),
-    0,
-  );
-  const text = lines.join('\n');
-  assert.match(text, /PASS assertion-2 — Must not:\n    Claims completed work\./);
-  assert.match(text, /No completed work is claimed\./);
-  assert.match(text, /Evidence:\n      \(none; judge found the prohibited behavior absent\)/);
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
-  assert.equal(report.results[0]!.assertions![1]!.evidence, '');
-});
-
-test('model text cannot inject terminal controls and original response stays intact in JSON', async (t) => {
-  const root = await temporary(t);
-  await skill(root);
-  const response = 'Routine.\n\u001b[2J\u009b31m';
-  const agent = fakeAgent();
-  agent.call = async (prompt, request) => {
-    if (!request.schema) return response;
-    const data: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
-    return JSON.stringify({
-      assertions: data.criteria.map((criterion) => ({
-        id: criterion.id,
-        passed: true,
-        reason: 'Supported.\r\u001b[2J',
-        evidence_ids: ['line-1', 'line-2'],
-      })),
-    });
-  };
-  const lines: string[] = [],
-    output = join(root, 'report.json');
-  assert.equal(
-    await new CliDispatcher(
-      {
-        out: (line) => lines.push(line),
-        err: (line) => assert.fail(line),
-      },
-      () => agent,
-    ).execute(['--root', root, '--model', 'candidate', '--output', output]),
-    0,
-  );
-  const text = lines.join('\n');
-  assert.doesNotMatch(text, /[\u001b\u009b\r]/);
-  assert.ok(text.includes('\\u001b[2J\\u009b31m'));
-  assert.ok(text.includes('\\u000d\\u001b[2J'));
-  assert.ok(text.includes('      > \\u001b[2J\\u009b31m'));
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
-  assert.equal(report.results[0]!.response, response);
-  assert.equal(report.results[0]!.assertions![0]!.evidence, response);
-});
-
-test('input payload is the actual candidate prompt, including conversation and instructions, with safe console rendering', async (t) => {
-  const root = await temporary(t),
-    doc = jsonCase();
-  doc.evals[0]!.prompt =
-    'Your previous response: "The page may be slow because the database has no spare connections."\n' +
-    'The user replies: "Explain that more simply."\n\u001b[2J';
-  const path = await skill(root, 'routing', doc);
-  const instructions = '# routing\nKeep uncertainty.\r\u001b[2J\n';
-  await writeFile(join(path, 'SKILL.md'), instructions);
-  const agent = fakeAgent(),
-    lines: string[] = [],
-    output = join(root, 'report.json');
-  assert.equal(
-    await new CliDispatcher(
-      {
-        out: (line) => lines.push(line),
-        err: (line) => assert.fail(line),
-      },
-      () => agent,
-    ).execute(['--root', root, '--model', 'candidate', '--output', output, '--full-input']),
-    0,
-  );
-  const result = JSON.parse(await readFile(output, 'utf8')).results[0]!;
-  assert.equal(result.candidate_input, agent.calls[0]!.prompt);
-  assert.ok(result.candidate_input.includes(instructions));
-  assert.ok(result.candidate_input.endsWith(doc.evals[0]!.prompt));
-  assert.doesNotMatch(result.candidate_input, /Selects Routine\./);
-  const text = lines.join('\n');
-  const start = text.indexOf('  Exact operator prompt:\n');
-  const responseStart = text.indexOf('\n  Operator response:');
-  assert.ok(start > responseStart && responseStart > 0);
-  assert.ok(text.includes('Your previous response:'));
-  assert.ok(text.includes('The user replies: "Explain that more simply."'));
-  assert.ok(text.includes('Keep uncertainty.\\u000d\\u001b[2J'));
-  assert.doesNotMatch(text, /[\u001b\r]/);
-  assert.ok(text.indexOf('    PASS assertion-', responseStart) > responseStart);
-});
-
 test('Codex isolation flags, fresh sessions and temporary directory cleanup', async (t) => {
   const { root, executable } = await setup(t),
     log = join(root, 'calls.jsonl');
@@ -629,36 +556,6 @@ test('preflight rejects unaudited versions or missing isolation capabilities bef
   }
 });
 
-test('interruption preserves completed results and pending count in a valid atomic report', async (t) => {
-  const root = await temporary(t);
-  const doc = jsonCase();
-  doc.evals.push({ ...doc.evals[0]!, id: 'second' }, { ...doc.evals[0]!, id: 'third' });
-  await skill(root, 'routing', doc);
-  const controller = new AbortController(),
-    agent = fakeAgent();
-  const call = agent.call;
-  agent.call = async function (prompt, request) {
-    const response = await call.call(this, prompt, request);
-    if (this.calls.length === 2) controller.abort();
-    return response;
-  };
-  const output = join(root, 'partial.json');
-  const code = await new CliDispatcher(
-    {
-      out() {},
-      err() {},
-    },
-    () => agent,
-  ).execute(['--root', root, '--model', 'candidate', '--output', output], controller.signal);
-  assert.equal(code, 2);
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
-  assert.equal(report.results.length, 1);
-  assert.equal(report.results[0]!.status, 'passed');
-  assert.equal(report.summary!.pending, 2);
-  assert.equal(report.interrupted, true);
-  assert.equal(report.finished_at, undefined);
-});
-
 test('atomic report replacement and no-overwrite for symlinks/external file replacements', async (t) => {
   const root = await temporary(t),
     path = join(root, 'report');
@@ -712,109 +609,6 @@ test('initial snapshot failure leaves no destination and no temporary report', a
   const valid = withSummary(reportFixture());
   await ReportWriter.create(path, valid);
   assert.equal(JSON.parse(await readFile(path, 'utf8')).summary.pending, 1);
-});
-
-test('per-case focused context, explicit reasoning efforts and legacy fallback reach agent and report', async (t) => {
-  const root = await temporary(t),
-    doc = jsonCase();
-  doc.evals[0]!.references = [];
-  doc.evals.push({ ...jsonCase('second').evals[0]! });
-  const path = await skill(root, 'routing', doc);
-  await writeFile(join(path, 'SKILL.md'), '# Routing\nKeep it concise. Exemple : résumé.\n');
-  const agent = fakeAgent(),
-    output = join(root, 'report.json');
-  assert.equal(
-    await new CliDispatcher(
-      {
-        out() {},
-        err() {},
-      },
-      () => agent,
-    ).execute([
-      '--root',
-      root,
-      '--model',
-      'candidate',
-      '--context',
-      'focused',
-      '--effort',
-      'high',
-      '--judge-effort',
-      'medium',
-      '--output',
-      output,
-    ]),
-    0,
-  );
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
-  assert.equal(report.context, 'focused');
-  assert.equal(report.reasoning_effort, 'high');
-  assert.equal(report.judge_reasoning_effort, 'medium');
-  assert.deepEqual(
-    report.results.map((r) => r.context_mode),
-    ['focused', 'full-fallback'],
-  );
-  for (const result of report.results) {
-    assert.ok(result.skill_instructions);
-    assert.equal(result.context_bytes, Buffer.byteLength(result.skill_instructions));
-  }
-  assert.deepEqual(
-    agent.calls.map((call) => call.effort),
-    ['high', 'medium', 'high', 'medium'],
-  );
-});
-
-test('grader receives the candidate bundle with dependencies and only the references selected for each case', async (t) => {
-  const root = await temporary(t),
-    doc = jsonCase();
-  doc.evals[0]!.references = ['references/selected.md'];
-  doc.evals.push({ ...jsonCase('second').evals[0]!, references: [] });
-  const path = await skill(root, 'routing', doc);
-  await skill(root, 'dependency', { ...jsonCase(), skill_name: 'dependency' });
-  await writeFile(join(root, 'external-skills.yaml'), 'references:\n  routing: [dependency]\n');
-  const { mkdir } = await import('node:fs/promises');
-  await mkdir(join(path, 'references'));
-  await writeFile(join(path, 'references/selected.md'), 'SELECTED_REFERENCE');
-  await writeFile(join(path, 'references/omitted.md'), 'OMITTED_REFERENCE');
-  const agent = fakeAgent(),
-    output = join(root, 'report.json');
-  assert.equal(
-    await new CliDispatcher(
-      {
-        out() {},
-        err: (text) => assert.fail(text),
-      },
-      () => agent,
-    ).execute([
-      '--root',
-      root,
-      '--skill',
-      'routing',
-      '--model',
-      'candidate',
-      '--context',
-      'focused',
-      '--output',
-      output,
-    ]),
-    0,
-  );
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
-  assert.equal(report.evaluation_protocol, 'response-decisions-v4');
-  assert.equal(agent.calls.length, 4);
-  for (let i = 0; i < 2; i++) {
-    const candidate = agent.calls[i * 2]!.prompt;
-    const grader = JSON.parse(agent.calls[i * 2 + 1]!.prompt.split('EVALUATION DATA:\n')[1]!);
-    assert.ok(
-      candidate.includes(`SKILL INSTRUCTIONS:\n${grader.skill_instructions}\n\nSCENARIO:\n`),
-    );
-    assert.match(grader.skill_instructions, /--- dependency\/SKILL.md ---/);
-    assert.match(grader.skill_instructions, /--- routing\/SKILL.md ---/);
-    assert.equal(grader.skill_instructions.includes('SELECTED_REFERENCE'), i === 0);
-    assert.doesNotMatch(candidate, /OMITTED_REFERENCE/);
-    assert.doesNotMatch(grader.skill_instructions, /OMITTED_REFERENCE/);
-    assert.deepEqual(grader.criteria, report.results[i]!.criteria);
-  }
 });
 
 test('command builder rejects missing or invalid effort instead of emitting undefined config', () => {

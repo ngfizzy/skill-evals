@@ -1,6 +1,8 @@
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { EvaluationRunner } from '../src/evaluation/batch-runner.ts';
 import type { Agent } from '../src/evaluation/common/agent.ts';
@@ -8,9 +10,17 @@ import type { PreparedCase } from '../src/evaluation/index.ts';
 import { Judge } from '../src/evaluation/judge/judge.ts';
 import { Operator } from '../src/evaluation/operator/operator.ts';
 import { EvaluationOrchestrator } from '../src/evaluation/orchestrator.ts';
-import { withSummary, type ReportCheckpoint } from '../src/evaluation/report/index.ts';
+import { withSummary, type Report, type ReportCheckpoint } from '../src/evaluation/report/index.ts';
 
-import { loadLocalCatalog, fakeAgent, reportFixture, skill, temporary } from './helpers/fixture.ts';
+import { initializeFixtureEvaluation } from './helpers/evaluation.ts';
+import {
+  loadLocalCatalog,
+  fakeAgent,
+  jsonCase,
+  reportFixture,
+  skill,
+  temporary,
+} from './helpers/fixture.ts';
 
 const models = {
   operator: { model: 'operator-fixture', effort: 'medium' },
@@ -110,4 +120,99 @@ test('the display receives each saved checkpoint and earlier snapshots stay stab
   assert.equal(displayed[1]?.finished_at, undefined);
   assert.ok(finalCheckpoint.finished_at);
   assert.equal(finalCheckpoint, written.at(-1));
+});
+
+test('interruption preserves completed results and pending count in a valid atomic report', async (t) => {
+  const root = await temporary(t);
+  const doc = jsonCase();
+  doc.evals.push({ ...doc.evals[0]!, id: 'second' }, { ...doc.evals[0]!, id: 'third' });
+  await skill(root, 'routing', doc);
+  const controller = new AbortController(),
+    agent = fakeAgent();
+  const call = agent.call;
+  agent.call = async function (prompt, request) {
+    const response = await call.call(this, prompt, request);
+    if (this.calls.length === 2) controller.abort();
+    return response;
+  };
+  const output = join(root, 'partial.json');
+  const evaluation = await initializeFixtureEvaluation(root, agent, { output }, controller.signal);
+  await evaluation.run({ onPhase() {}, onCaseSaved() {} });
+  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(report.results.length, 1);
+  assert.equal(report.results[0]!.status, 'passed');
+  assert.equal(report.summary!.pending, 2);
+  assert.equal(report.interrupted, true);
+  assert.equal(report.finished_at, undefined);
+});
+
+test('per-case focused context, explicit reasoning efforts and legacy fallback reach agent and report', async (t) => {
+  const root = await temporary(t),
+    doc = jsonCase();
+  doc.evals[0]!.references = [];
+  doc.evals.push({ ...jsonCase('second').evals[0]! });
+  const path = await skill(root, 'routing', doc);
+  await writeFile(join(path, 'SKILL.md'), '# Routing\nKeep it concise. Exemple : résumé.\n');
+  const agent = fakeAgent(),
+    output = join(root, 'report.json');
+  const evaluation = await initializeFixtureEvaluation(root, agent, {
+    context: 'focused',
+    effort: 'high',
+    judgeEffort: 'medium',
+    output,
+  });
+  await evaluation.run({ onPhase() {}, onCaseSaved() {} });
+  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(report.context, 'focused');
+  assert.equal(report.reasoning_effort, 'high');
+  assert.equal(report.judge_reasoning_effort, 'medium');
+  assert.deepEqual(
+    report.results.map((r) => r.context_mode),
+    ['focused', 'full-fallback'],
+  );
+  for (const result of report.results) {
+    assert.ok(result.skill_instructions);
+    assert.equal(result.context_bytes, Buffer.byteLength(result.skill_instructions));
+  }
+  assert.deepEqual(
+    agent.calls.map((call) => call.effort),
+    ['high', 'medium', 'high', 'medium'],
+  );
+});
+
+test('grader receives the candidate bundle with dependencies and only the references selected for each case', async (t) => {
+  const root = await temporary(t),
+    doc = jsonCase();
+  doc.evals[0]!.references = ['references/selected.md'];
+  doc.evals.push({ ...jsonCase('second').evals[0]!, references: [] });
+  const path = await skill(root, 'routing', doc);
+  await skill(root, 'dependency', { ...jsonCase(), skill_name: 'dependency' });
+  await writeFile(join(root, 'external-skills.yaml'), 'references:\n  routing: [dependency]\n');
+  await mkdir(join(path, 'references'));
+  await writeFile(join(path, 'references/selected.md'), 'SELECTED_REFERENCE');
+  await writeFile(join(path, 'references/omitted.md'), 'OMITTED_REFERENCE');
+  const agent = fakeAgent(),
+    output = join(root, 'report.json');
+  const evaluation = await initializeFixtureEvaluation(root, agent, {
+    selection: { skills: ['routing'], cases: [] },
+    context: 'focused',
+    output,
+  });
+  await evaluation.run({ onPhase() {}, onCaseSaved() {} });
+  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(report.evaluation_protocol, 'response-decisions-v4');
+  assert.equal(agent.calls.length, 4);
+  for (let i = 0; i < 2; i++) {
+    const candidate = agent.calls[i * 2]!.prompt;
+    const grader = JSON.parse(agent.calls[i * 2 + 1]!.prompt.split('EVALUATION DATA:\n')[1]!);
+    assert.ok(
+      candidate.includes(`SKILL INSTRUCTIONS:\n${grader.skill_instructions}\n\nSCENARIO:\n`),
+    );
+    assert.match(grader.skill_instructions, /--- dependency\/SKILL.md ---/);
+    assert.match(grader.skill_instructions, /--- routing\/SKILL.md ---/);
+    assert.equal(grader.skill_instructions.includes('SELECTED_REFERENCE'), i === 0);
+    assert.doesNotMatch(candidate, /OMITTED_REFERENCE/);
+    assert.doesNotMatch(grader.skill_instructions, /OMITTED_REFERENCE/);
+    assert.deepEqual(grader.criteria, report.results[i]!.criteria);
+  }
 });

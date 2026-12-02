@@ -1,16 +1,13 @@
 import type { TerminalIO } from '../display/index.ts';
 import { message, singleLine } from '../lib/common/index.ts';
 
-import { CommandFactory, type CreateCliAgent } from './commands/index.ts';
+import { CommandFactory } from './commands/index.ts';
 
 export class CliDispatcher {
   private readonly commandFactory: CommandFactory;
 
-  constructor(
-    private readonly io: TerminalIO,
-    createAgent: CreateCliAgent,
-  ) {
-    this.commandFactory = new CommandFactory(io, createAgent);
+  constructor(private readonly io: TerminalIO) {
+    this.commandFactory = new CommandFactory(io);
   }
 
   async execute(args: string[], signal?: AbortSignal): Promise<number> {

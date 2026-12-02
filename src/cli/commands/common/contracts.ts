@@ -9,6 +9,6 @@ export interface CommandContext {
   signal?: AbortSignal;
 }
 
-export interface CommandProvider<Input, Context extends CommandContext = CommandContext> {
-  fromInput: (input: Input, context: Context) => Runnable;
+export interface CommandProvider<Input> {
+  fromInput: (input: Input, context: CommandContext) => Runnable;
 }

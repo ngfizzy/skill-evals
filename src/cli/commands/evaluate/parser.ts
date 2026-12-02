@@ -1,6 +1,5 @@
 import type { DisplayOptions } from '../../../display/index.ts';
 import type { EvaluationRequest } from '../../../evaluation/index.ts';
-import type { Adapter } from '../../../evaluation/runtime/codex-agent.ts';
 
 import {
   buildCatalogOptions,
@@ -9,11 +8,11 @@ import {
   validateFlagValues,
 } from '../common/index.ts';
 
+import type { EvaluationAgentConfig } from './agent-factory.ts';
 import { evaluationFlags, evaluationFlagValues } from './flags.ts';
 
 export interface EvaluationOptions extends EvaluationRequest, DisplayOptions {
-  codex?: string;
-  adapter: Adapter;
+  agent: EvaluationAgentConfig;
 }
 
 export function parseEvaluationOptions(args: readonly string[]): EvaluationOptions {
@@ -25,17 +24,21 @@ export function parseEvaluationOptions(args: readonly string[]): EvaluationOptio
 
   const { adapter, timeout, context, effort, 'judge-effort': judgeEffort } = values;
   const { catalog, selection } = buildCatalogOptions(flags);
+
   return {
     catalog,
     selection: { ...selection, limit: values.limit },
     ...buildDisplayOptions(values, flags['full-input']),
     model,
-    adapter,
+    agent: {
+      provider: 'codex',
+      transport: adapter,
+      ...(flags.codex ? { executable: flags.codex } : {}),
+    },
     timeout,
     context,
     effort,
     judgeEffort,
-    ...(flags.codex ? { codex: flags.codex } : {}),
     ...(flags['judge-model'] ? { judgeModel: flags['judge-model'] } : {}),
     ...(flags.output ? { output: flags.output } : {}),
   };
