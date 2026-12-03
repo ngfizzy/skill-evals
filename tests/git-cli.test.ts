@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, readFile, unlink, writeFile } from 'node:fs/promises';
+import { chmod, readFile, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
@@ -11,7 +11,7 @@ import {
   installFakeCodex,
   seedEvaluationLogin,
 } from './helpers/evaluation-auth.ts';
-import { jsonCase, skill } from './helpers/fixture.ts';
+import { jsonCase, skill, yamlCase } from './helpers/fixture.ts';
 import { gitServer } from './helpers/git-server.ts';
 
 const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/main.ts');
@@ -26,7 +26,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   await seedEvaluationLogin(server.root);
   configureFakeCodex(agent, { FAKE_LOG: log });
   const doc = jsonCase();
-  await skill(repo.work, 'routing', doc);
+  await skill(repo.work, 'routing', doc, 'json', 'skills/engineering');
   await skill(repo.work, 'unrelated', { evals: [null] });
   await writeFile(
     join(repo.work, 'external-skills.yaml'),
@@ -37,7 +37,8 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   const remote = await skill(dependency.work, 'remote-helper');
   await unlink(join(remote, 'evals/evals.json'));
   const dependencyCommit = dependency.publish();
-  const local = await skill(server.root, 'local-helper');
+  const localRoot = join(server.root, 'local-dependency');
+  const local = await skill(localRoot, 'local-helper');
   await unlink(join(local, 'evals/evals.json'));
 
   const root = `git+${server.url()}#${targetCommit}`;
@@ -59,7 +60,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
         '--root',
         `git+${server.url('deps')}`,
         '--root',
-        server.root,
+        localRoot,
         ...select,
         '--codex',
         agent,
@@ -86,7 +87,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   ]);
   assert.equal(report.results.length, 1);
   const result = report.results[0]!;
-  assert.equal(result.source, `${root}:skills/routing/evals/evals.json`);
+  assert.equal(result.source, `${root}:skills/engineering/routing/evals/evals.json`);
   assert.equal(result.source_sha256, sha256(JSON.stringify(doc)));
   const bundle = result.skill_instructions!;
   assert.equal(result.skill_sha256, sha256(bundle));
@@ -131,6 +132,59 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   }
   assert.equal(server.requests.length, requestCount);
 });
+
+test(
+  'pinned Git discovery finds the repository root and stops before depth nine',
+  { timeout: 15_000 },
+  async (t) => {
+    const server = await gitServer(t);
+    const repo = await server.repository();
+    await writeFile(join(repo.work, 'SKILL.md'), '# skills');
+    await writeFile(
+      join(repo.work, 'eval.yaml'),
+      yamlCase.replace('skill: negative', 'skill: skills'),
+    );
+    await skill(repo.work, 'negative', yamlCase, 'yaml', 'a/b/c/d/e/f/g');
+    await symlink('a', join(repo.work, 'alias'));
+
+    const root = `git+${server.url()}`;
+    const depthEight = repo.publish();
+    const listed = await collect(invoke(server, ['--root', `${root}#${depthEight}`, '--list']));
+    assert.equal(listed.code, 0, listed.err);
+    assert.equal(
+      listed.out,
+      'negative/behavior-1\tAvoid unsupported claims\nskills/behavior-1\tAvoid unsupported claims\n2 case(s); no agent calls.\n',
+    );
+    await server.assertClean();
+
+    await skill(repo.work, 'routing', jsonCase(), 'json', 'a/b/c/d/e/f/g/h');
+    const depthNine = repo.publish();
+    const args = ['--root', `${root}#${depthNine}`, '--load-skill', 'negative'];
+    const error = 'Skill discovery depth limit 8 exceeded at a/b/c/d/e/f/g/h/routing';
+    const rejected = await collect(invoke(server, [...args, '--list']));
+    assert.equal(rejected.code, 2);
+    assert.equal(rejected.out, '');
+    assert.ok(rejected.err.includes(error), rejected.err);
+    await server.assertClean();
+
+    const output = join(server.root, 'depth-error.json');
+    const evaluated = await collect(
+      invoke(server, [
+        ...args,
+        '--model',
+        'synthetic',
+        '--codex',
+        '/missing/agent',
+        '--output',
+        output,
+      ]),
+    );
+    assert.equal(evaluated.code, 2);
+    assert.ok(evaluated.err.includes(error), evaluated.err);
+    await assert.rejects(readFile(output), { code: 'ENOENT' });
+    await server.assertClean();
+  },
+);
 
 test('source setup failures and cancellation happen before starting an agent or writing a report', async (t) => {
   const server = await gitServer(t);

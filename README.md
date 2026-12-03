@@ -68,9 +68,13 @@ remove its credentials. Use `--adapter cli` to compare the direct adapter with t
 
 ## Cases and dependencies
 
-A root contains `skills/NAME/SKILL.md` and either `eval.yaml` or `evals/evals.json`. See the
-[synthetic examples](examples/basic) and [case format reference](docs/cases.md). Do not put expected
-answers in skill instructions. Only entrypoints and Markdown references are bundled as instructions.
+A root can be a skill directory or a directory containing multiple skills. The catalog finds
+`SKILL.md` in flat layouts such as `skills/NAME/` and grouped layouts such as
+`skills/engineering/NAME/`. Keep `eval.yaml` or `evals/evals.json` in each skill directory.
+Discovery starts at depth zero and exits 2 if it would descend past eight levels. The error shows
+the path relative to the supplied root. See the [synthetic examples](examples/basic) and
+[case format reference](docs/cases.md). Keep expected answers in eval files. Entrypoints and
+Markdown references supply the bundled instructions.
 
 Repeat `--root` to resolve declared dependencies across repositories. Explicit roots replace the
 default current-directory root. Repeated `--skill` and `--case` filters intersect; unknown filters

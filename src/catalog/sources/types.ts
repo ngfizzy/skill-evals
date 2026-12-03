@@ -7,8 +7,11 @@ export interface DirectoryListing {
 
 /** Paths are relative to this root. A child directory creates a new containment boundary. */
 export interface SkillRoot {
+  readonly name: string;
   directory(path: string): Promise<SkillRoot>;
   list(path?: string): Promise<DirectoryListing>;
+  /** Classifies an immediate child without following symbolic links. */
+  entryKind(name: string): Promise<SourceKind>;
   kind(path: string): Promise<SourceKind>;
   readText(path: string, maxBytes: number): Promise<string>;
   source(path: string): string;

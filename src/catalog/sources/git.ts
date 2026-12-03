@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { GitCommand } from './git-command.ts';
 import { GitTree, type TreeEntry } from './git-tree.ts';
@@ -39,6 +39,11 @@ export class GitSkillRoot implements SkillRoot {
     }
   }
 
+  get name(): string {
+    if (this.prefix) return basename(this.prefix);
+    return decodeURIComponent(basename(new URL(this.provenance.url).pathname, '.git'));
+  }
+
   async directory(path: string): Promise<GitSkillRoot> {
     const full = this.path(path);
     if ((await this.entry(full))?.kind !== 'directory')
@@ -52,6 +57,13 @@ export class GitSkillRoot implements SkillRoot {
     if (entry?.kind !== 'directory')
       throw new Error(`Expected a Git directory: ${this.location(full)}`);
     return { identity: this.location(full), names: await this.tree.list(full, entry) };
+  }
+
+  async entryKind(name: string): Promise<SourceKind> {
+    if (name.includes('/')) throw new Error('Expected a directory entry name');
+    const entry = await this.tree.find(this.path(name));
+    if (!entry) return 'missing';
+    return entry.kind === 'unsupported' ? 'other' : entry.kind;
   }
 
   async kind(path: string): Promise<SourceKind> {

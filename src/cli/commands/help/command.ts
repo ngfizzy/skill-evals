@@ -49,6 +49,9 @@ Response-only skill evaluations. Live runs require an explicit model.
 
 Git roots use default HEAD or a full branch/tag ref or commit ID. Rerun with the
 commit saved in the report, e.g. git+https://HOST/OWNER/REPO.git#COMMIT.
+Each root can be a skill or contain flat or grouped SKILL.md directories.
+Discovery exits 2 with the path if it would descend past depth 8 (root is
+depth 0) or inspect over 10,000 entries. Use a narrower --root after either error.
 Exit: 0 all passed/list/help; 1 behavioral failures; 2 execution/config/grading errors.
 Each case uses two fresh model sessions. No tools or live integrations are evaluated.
 Interactive: [/] cases, Tab sections, Enter toggle, s skill, p prompt, arrows scroll,

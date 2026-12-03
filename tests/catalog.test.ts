@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, symlink, unlink, writeFile, rm } from 'node:fs/promises';
+import { mkdir, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { withCatalog } from '../src/catalog/index.ts';
+import { Catalog, withCatalog } from '../src/catalog/index.ts';
+import type { SkillRoot } from '../src/catalog/sources/index.ts';
 import { readBounded } from '../src/lib/common/files.ts';
 
 import { loadLocalCatalog, temporary, skill, jsonCase, yamlCase } from './helpers/fixture.ts';
@@ -155,6 +156,66 @@ test('scoped bundles follow manifest and YAML dependencies without parsing their
   await assert.rejects(duplicate.bundle('routing'), /Duplicate skill helper/);
 });
 
+test('duplicate skill names within a grouped root fail only when loaded or needed', async (t) => {
+  const root = await temporary(t);
+  await skill(root, 'routing', jsonCase(), 'json', 'skills/first');
+  await skill(root, 'routing', { evals: [null] }, 'json', 'skills/second');
+  await skill(root, 'negative', yamlCase, 'yaml', 'tools');
+
+  await assert.rejects(loadLocalCatalog([root]), /Duplicate skill routing within a root/);
+  await assert.rejects(
+    loadLocalCatalog([root], { loadSkills: ['routing'] }),
+    /Duplicate skill routing within a root/,
+  );
+  const scoped = await loadLocalCatalog([root], { loadSkills: ['negative'] });
+  assert.equal(scoped.select(options)[0]!.key, 'negative/behavior-1');
+  await assert.rejects(scoped.bundle('negative'), /Duplicate skill routing within a root/);
+});
+
+test('discovery ignores symlinked directories and repository and dependency metadata', async (t) => {
+  const root = await temporary(t);
+  const outside = await temporary(t);
+  const linked = await skill(outside, 'routing', jsonCase(), 'json', '');
+  await skill(root, 'negative', yamlCase, 'yaml', 'category');
+  await skill(root, 'routing', jsonCase(), 'json', '.git');
+  await skill(root, 'routing', jsonCase(), 'json', 'node_modules');
+
+  await symlink(outside, join(root, 'skills'));
+  await symlink(linked, join(root, 'category', 'routing'));
+  await symlink(root, join(root, 'loop'));
+
+  const catalog = await loadLocalCatalog([root]);
+  assert.deepEqual(
+    catalog.cases.map(({ key }) => key),
+    ['negative/behavior-1'],
+  );
+});
+
+test('discovery shares its entry limit across roots in both full and scoped loads', async () => {
+  const names = Array.from({ length: 5_001 }, (_, index) => `file-${index}`);
+  let classified = 0;
+  const root: SkillRoot = {
+    name: 'fixture',
+    async list() {
+      return { identity: 'fixture', names };
+    },
+    async entryKind() {
+      classified++;
+      return 'file';
+    },
+    directory: () => assert.fail('there are no child directories'),
+    kind: () => assert.fail('the catalog must finish discovery before parsing metadata'),
+    readText: () => assert.fail('the catalog must finish discovery before reading content'),
+    source: () => assert.fail('the discovery error uses a root-relative path'),
+  };
+
+  for (const options of [{}, { loadSkills: ['requested'] }]) {
+    classified = 0;
+    await assert.rejects(Catalog.load([root, root], options), /entry limit 10000 exceeded at \./);
+    assert.equal(classified, names.length);
+  }
+});
+
 for (const [name, doc] of [
   ['null', null],
   ['array', []],
@@ -189,11 +250,9 @@ test('rejects ambiguous, duplicate-key, alias and custom-tag YAML', async (t) =>
 });
 
 for (const kind of [
-  'skill-directory',
   'entrypoint',
   'yaml-eval',
   'json-eval',
-  'skills-directory',
   'manifest',
   'references-file',
   'references-directory',
@@ -203,10 +262,6 @@ for (const kind of [
       outside = await temporary(t);
     const path = await skill(root),
       other = await skill(outside);
-    if (kind === 'skill-directory') {
-      await rm(path, { recursive: true });
-      await symlink(other, path);
-    }
     if (kind === 'entrypoint') {
       await unlink(join(path, 'SKILL.md'));
       await symlink(join(other, 'SKILL.md'), join(path, 'SKILL.md'));
@@ -219,10 +274,6 @@ for (const kind of [
     if (kind === 'json-eval') {
       await unlink(join(path, 'evals', 'evals.json'));
       await symlink(join(other, 'evals', 'evals.json'), join(path, 'evals', 'evals.json'));
-    }
-    if (kind === 'skills-directory') {
-      await rm(join(root, 'skills'), { recursive: true });
-      await symlink(join(outside, 'skills'), join(root, 'skills'));
     }
     if (kind === 'manifest') {
       await writeFile(join(outside, 'external.yaml'), 'references: {}');

@@ -88,11 +88,15 @@ try {
   assert.match(scoped, /routing\/behavior-1/);
   assert.doesNotMatch(scoped, /caution\/proposed-review/);
 
-  execute(process.execPath, ['--no-env-file', 'test', 'tests/git-cli.test.ts'], process.cwd(), {
-    ...process.env,
-    SKILL_EVALS_TEST_ENTRY: join(installed, 'src', 'main.ts'),
-  });
-  console.log('Installed CLI passed the HTTPS Git listing, evaluation, and cleanup fixtures.');
+  execute(
+    process.execPath,
+    ['--no-env-file', 'test', 'tests/discovery-cli.test.ts', 'tests/git-cli.test.ts'],
+    process.cwd(),
+    { ...process.env, SKILL_EVALS_TEST_ENTRY: join(installed, 'src', 'main.ts') },
+  );
+  console.log(
+    'Installed CLI passed local discovery and HTTPS Git listing and evaluation fixtures.',
+  );
 
   const { writeFileSync } = await import('node:fs');
   const probe = join(prefix, 'import-contract.ts');

@@ -26,8 +26,9 @@ export async function skill(
   name = 'routing',
   doc: unknown = jsonCase(),
   format = 'json',
+  parent = 'skills',
 ): Promise<string> {
-  const path = join(root, 'skills', name);
+  const path = join(root, parent, name);
   await mkdir(path, { recursive: true });
   await writeFile(join(path, 'SKILL.md'), `# ${name}\nUse Routine. Keep this bounded.\n`);
   if (format === 'json') {

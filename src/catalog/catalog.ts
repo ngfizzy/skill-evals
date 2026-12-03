@@ -35,7 +35,7 @@ export class Catalog {
     names.forEach(validateSkillName);
 
     const catalog = new Catalog(names.length > 0);
-    for (const root of roots) await catalog.loadRoot(root, names);
+    for (const source of await CatalogRoot.openAll(roots)) await catalog.loadRoot(source, names);
 
     const unknown = names.filter((name) => !catalog.skills.has(name));
     if (unknown.length) throw new Error(`Unknown requested skills: ${unknown.join(', ')}`);
@@ -100,8 +100,7 @@ export class Catalog {
     return parts.join('\n');
   }
 
-  private async loadRoot(root: SkillRoot, names: readonly string[]): Promise<void> {
-    const source = await CatalogRoot.open(root);
+  private async loadRoot(source: CatalogRoot, names: readonly string[]): Promise<void> {
     this.roots.push(source);
 
     for (const name of this.scoped ? names : await source.names()) {
