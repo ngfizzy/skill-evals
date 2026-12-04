@@ -1,10 +1,10 @@
-import type { SkillRoot } from './sources/index.ts';
 import { mapping, message, strings } from '../lib/common/index.ts';
 
 import { parseYaml } from './helpers.ts';
+import type { SkillRoot } from './sources/index.ts';
 import type { Skill } from './types.ts';
 
-export class CatalogRoot {
+export class SkillIndex {
   private manifest?: Promise<Record<string, unknown>>;
 
   private constructor(
@@ -12,16 +12,16 @@ export class CatalogRoot {
     private readonly skills: Map<string, SkillRoot[]>,
   ) {}
 
-  static async openAll(roots: readonly SkillRoot[]): Promise<CatalogRoot[]> {
-    const sources: CatalogRoot[] = [];
+  static async buildAll(roots: readonly SkillRoot[]): Promise<SkillIndex[]> {
+    const indexes: SkillIndex[] = [];
     const budget = { entries: 0 };
 
     for (const root of roots) {
-      const skills = await CatalogRoot.discoverSkills(root, budget);
-      sources.push(new CatalogRoot(root, skills));
+      const skills = await SkillIndex.discoverSkills(root, budget);
+      indexes.push(new SkillIndex(root, skills));
     }
 
-    return sources;
+    return indexes;
   }
 
   async names(): Promise<string[]> {

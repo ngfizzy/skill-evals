@@ -63,7 +63,7 @@ const expected = [
   'src/catalog/catalog.ts',
   'src/catalog/helpers.ts',
   'src/catalog/index.ts',
-  'src/catalog/root.ts',
+  'src/catalog/skill-index.ts',
   'src/catalog/types.ts',
   'src/catalog/with-catalog.ts',
   ...[

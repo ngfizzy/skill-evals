@@ -9,7 +9,7 @@ import {
   validateReference,
   validateSkillName,
 } from './helpers.ts';
-import { CatalogRoot, SOURCE_LIMIT } from './root.ts';
+import { SkillIndex, SOURCE_LIMIT } from './skill-index.ts';
 import type { SkillRoot } from './sources/index.ts';
 import type {
   CaseDraft,
@@ -22,7 +22,7 @@ import type {
 export class Catalog {
   private readonly skills = new Map<string, Skill>();
   private readonly dependencies = new Map<string, Skill>();
-  private readonly roots: CatalogRoot[] = [];
+  private readonly indexes: SkillIndex[] = [];
   readonly cases: EvaluationCase[] = [];
 
   private constructor(private readonly scoped: boolean) {}
@@ -35,7 +35,7 @@ export class Catalog {
     names.forEach(validateSkillName);
 
     const catalog = new Catalog(names.length > 0);
-    for (const source of await CatalogRoot.openAll(roots)) await catalog.loadRoot(source, names);
+    for (const index of await SkillIndex.buildAll(roots)) await catalog.loadFromIndex(index, names);
 
     const unknown = names.filter((name) => !catalog.skills.has(name));
     if (unknown.length) throw new Error(`Unknown requested skills: ${unknown.join(', ')}`);
@@ -100,11 +100,11 @@ export class Catalog {
     return parts.join('\n');
   }
 
-  private async loadRoot(source: CatalogRoot, names: readonly string[]): Promise<void> {
-    this.roots.push(source);
+  private async loadFromIndex(index: SkillIndex, names: readonly string[]): Promise<void> {
+    this.indexes.push(index);
 
-    for (const name of this.scoped ? names : await source.names()) {
-      const skill = await source.find(name);
+    for (const name of this.scoped ? names : await index.names()) {
+      const skill = await index.find(name);
       if (!skill) continue;
 
       this.addSkill(name, skill);
@@ -117,8 +117,8 @@ export class Catalog {
     validateSkillName(name);
 
     let dependency: Skill | undefined;
-    for (const source of this.roots) {
-      const found = await source.find(name);
+    for (const index of this.indexes) {
+      const found = await index.find(name);
       if (!found) continue;
       if (dependency) throw new Error(`Duplicate skill ${name} across roots`);
       dependency = found;
