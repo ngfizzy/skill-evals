@@ -1,23 +1,10 @@
-import type { EvaluationCase } from '../evaluation/index.ts';
-import { array, mapping, nonempty, sha256, strings, message } from '../lib/common/index.ts';
+import { message } from '../lib/common/index.ts';
 
-import {
-  criteria,
-  jsonCriteria,
-  parseYaml,
-  referenceFiles,
-  validateReference,
-  validateSkillName,
-} from './helpers.ts';
-import { SkillIndex, SOURCE_LIMIT } from './skill-index.ts';
+import { EvalFileReader, type EvaluationCase } from './cases/index.ts';
+import { referenceFiles, validateReference, validateSkillName } from './helpers.ts';
+import { SkillIndex } from './skill-index.ts';
 import type { SkillRoot } from './sources/index.ts';
-import type {
-  CaseDraft,
-  CatalogLoadOptions,
-  CatalogSelection,
-  EvalSource,
-  Skill,
-} from './types.ts';
+import type { CatalogLoadOptions, CatalogSelection, Skill } from './types.ts';
 
 export class Catalog {
   private readonly skills = new Map<string, Skill>();
@@ -126,12 +113,7 @@ export class Catalog {
     if (!dependency) return undefined;
 
     try {
-      if ((await dependency.root.kind(YAML_EVAL)) !== 'missing') {
-        const document = mapping(
-          parseYaml(await dependency.root.readText(YAML_EVAL, SOURCE_LIMIT)),
-        );
-        dependency.requires.push(...strings(document.requires ?? []));
-      }
+      dependency.requires.push(...(await EvalFileReader.readRequires(dependency.root)));
     } catch (error) {
       throw new Error(`Invalid dependency metadata for ${name}: ${message(error)}`);
     }
@@ -153,93 +135,23 @@ export class Catalog {
   }
 
   private async loadEvals(name: string, skill: Skill): Promise<void> {
-    const { root } = skill;
-    const hasYaml = (await root.kind(YAML_EVAL)) !== 'missing';
-    const hasJson = (await root.kind(JSON_EVAL)) !== 'missing';
-    if (hasYaml && hasJson) throw new Error(`Ambiguous eval formats for ${name}`);
-    if (!hasYaml && !hasJson) return;
-
-    const sourcePath = hasYaml ? YAML_EVAL : JSON_EVAL;
-    const content = await root.readText(sourcePath, SOURCE_LIMIT);
-    const document = mapping(hasYaml ? parseYaml(content) : JSON.parse(content));
-    const source = { path: root.source(sourcePath), hash: sha256(content) };
-
-    if (hasYaml) await this.addYamlCases(name, document, source);
-    else await this.addJsonCases(name, document, source);
-  }
-
-  private async addYamlCases(
-    skill: string,
-    document: Record<string, unknown>,
-    source: EvalSource,
-  ): Promise<void> {
-    if (document.skill !== skill) throw new Error(`Eval skill name mismatch: ${source.path}`);
-    this.skills.get(skill)!.requires.push(...strings(document.requires ?? []));
-
-    for (const [index, value] of array(document.behaviors).entries()) {
-      const behavior = mapping(value);
-      await this.addCase(skill, source, {
-        id: `behavior-${index + 1}`,
-        title: behavior.name,
-        prompt: behavior.given,
-        assertions: [...criteria(behavior.must, true), ...criteria(behavior.must_not ?? [], false)],
-        references: behavior.references,
-      });
-    }
-  }
-
-  private async addJsonCases(
-    skill: string,
-    document: Record<string, unknown>,
-    source: EvalSource,
-  ): Promise<void> {
-    if ('skill_name' in document && document.skill_name !== skill)
-      throw new Error(`Eval skill name mismatch: ${source.path}`);
-
-    for (const value of array(document.evals)) {
-      const evaluation = mapping(value);
-      await this.addCase(skill, source, {
-        id: evaluation.id,
-        title: evaluation.id,
-        prompt: evaluation.prompt,
-        assertions: jsonCriteria(evaluation),
-        references: evaluation.references,
-      });
-    }
-  }
-
-  private async addCase(
-    skill: string,
-    source: EvalSource,
-    { id: rawId, title, prompt, assertions, references }: CaseDraft,
-  ): Promise<void> {
-    const id = nonempty(rawId);
-    const key = `${skill}/${id}`;
-
-    if (this.cases.some((entry) => entry.key === key)) throw new Error(`Duplicate case ${key}`);
-    if (assertions.length > 128) throw new Error(`Case ${key} exceeds 128 criteria`);
-
-    const selected = references === undefined ? undefined : strings(references);
-    if (selected)
-      for (const reference of selected)
-        await validateReference(this.skills.get(skill)!.root, reference);
-    if (!assertions.length) throw new Error(`Case ${key} has no assertions`);
-    if (this.cases.length >= 10_000) throw new Error('Catalog exceeds 10000 cases');
-
-    this.cases.push({
-      key,
-      skill,
-      id,
-      title: nonempty(title),
-      prompt: nonempty(prompt),
-      criteria: assertions.map((entry, index) => ({ ...entry, id: `assertion-${index + 1}` })),
-      source: source.path,
-      source_sha256: source.hash,
-      ...(references !== undefined ? { references: selected! } : {}),
+    const file = await EvalFileReader.read(name, skill.root, {
+      checkDuplicate: (key) => {
+        if (this.cases.some((entry) => entry.key === key)) throw new Error(`Duplicate case ${key}`);
+      },
+      checkCapacity: () => {
+        if (this.cases.length >= 10_000) throw new Error('Catalog exceeds 10000 cases');
+      },
     });
+    if (!file) return;
+
+    skill.requires.push(...file.requires);
+    for await (const entry of file.cases) this.addCase(entry);
+  }
+
+  private addCase(entry: EvaluationCase): void {
+    this.cases.push(entry);
   }
 }
 
 const BUNDLE_LIMIT = 524_288;
-const YAML_EVAL = 'eval.yaml';
-const JSON_EVAL = 'evals/evals.json';

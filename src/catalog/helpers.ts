@@ -1,12 +1,6 @@
 import { parseDocument } from 'yaml';
 
-import type { Criterion } from '../evaluation/index.ts';
 import type { SkillRoot } from './sources/index.ts';
-import { array, mapping, strings } from '../lib/common/index.ts';
-
-export function criteria(values: unknown, required: boolean): Criterion[] {
-  return strings(values).map((text) => ({ id: '', text, required }));
-}
 
 export function parseYaml(content: string): unknown {
   const document = parseDocument(content, { schema: 'core', uniqueKeys: true });
@@ -42,18 +36,6 @@ export async function referenceFiles(
   return result.sort();
 }
 
-export function jsonCriteria(evaluation: Record<string, unknown>): Criterion[] {
-  if (!('criteria' in evaluation))
-    return criteria([evaluation.expected_output, ...array(evaluation.assertions ?? [])], true);
-  if ('expected_output' in evaluation || 'assertions' in evaluation)
-    throw new Error('Explicit criteria cannot be combined with legacy rubric fields');
-
-  const explicit = mapping(evaluation.criteria);
-  if (Object.keys(explicit).some((key) => key !== 'must' && key !== 'must_not'))
-    throw new Error('Unknown criteria field');
-  return [...criteria(explicit.must ?? [], true), ...criteria(explicit.must_not ?? [], false)];
-}
-
 export async function validateReference(root: SkillRoot, reference: string): Promise<void> {
   if (
     !MARKDOWN_REFERENCE_PATH_PATTERN.test(reference) ||
@@ -76,6 +58,8 @@ export function validateSkillName(name: string): void {
   )
     throw new Error('Skill names must be single directory components');
 }
+
+export const SOURCE_LIMIT = 2_097_152;
 
 const MARKDOWN_REFERENCE_PATH_PATTERN = /^references\/.+\.md$/;
 const SKILL_NAME_SEPARATOR_OR_CONTROL_PATTERN = /[/\\\x00-\x1f\x7f]/;

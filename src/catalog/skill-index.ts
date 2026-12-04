@@ -1,6 +1,6 @@
 import { mapping, message, strings } from '../lib/common/index.ts';
 
-import { parseYaml } from './helpers.ts';
+import { parseYaml, SOURCE_LIMIT } from './helpers.ts';
 import type { SkillRoot } from './sources/index.ts';
 import type { Skill } from './types.ts';
 
@@ -103,8 +103,6 @@ export class SkillIndex {
     }
   }
 }
-
-export const SOURCE_LIMIT = 2_097_152;
 
 const DISCOVERY_EXCLUSIONS = new Set(['.git', 'node_modules']);
 const MAX_DISCOVERY_DEPTH = 8;

@@ -27,6 +27,7 @@ test('both formats preserve IDs, polarity, hashes, filters and candidate/rubric 
       assert.equal(catalog.cases.length, 2);
       const entry = catalog.cases.find((entry) => entry.skill === 'routing');
       assert.ok(entry);
+      assert.equal(Object.hasOwn(entry, 'references'), false);
       assert.equal(
         entry.source_sha256,
         createHash('sha256').update(JSON.stringify(jsonCase())).digest('hex'),
@@ -363,6 +364,53 @@ test('rejects ambiguous old/new rubric instead of silently discarding expected o
   doc.evals[0]!.criteria = { must: ['New'] };
   await skill(root, 'routing', doc);
   await assert.rejects(loadLocalCatalog([root]), /cannot be combined/);
+});
+
+test('case validation reports the earlier failure when a row has multiple problems', async (t) => {
+  const root = await temporary(t);
+  const [valid] = jsonCase().evals;
+  const invalidReference = 'references/../SKILL.md';
+  const oversized = {
+    ...valid,
+    prompt: '',
+    assertions: Array.from({ length: 128 }, () => 'criterion'),
+    references: [invalidReference],
+  };
+  const empty = { id: 'empty', prompt: '', criteria: { must: [] } };
+
+  for (const { evals, error } of [
+    { evals: [valid, { ...valid, criteria: { must: [] } }], error: /cannot be combined/ },
+    { evals: [valid, oversized], error: /^Duplicate case routing\/small$/ },
+    { evals: [{ ...oversized, id: 'next' }], error: /^Case routing\/next exceeds 128 criteria$/ },
+    {
+      evals: [{ ...empty, references: [invalidReference] }, null],
+      error: /Invalid reference path/,
+    },
+    { evals: [empty], error: /^Case routing\/empty has no assertions$/ },
+  ]) {
+    await skill(root, 'routing', { evals });
+    await assert.rejects(loadLocalCatalog([root]), { message: error });
+  }
+});
+
+test('the case limit is checked after references and before the prompt', async (t) => {
+  const root = await temporary(t);
+  const evals = Array.from({ length: 10_000 }, (_, index) => ({
+    id: `case-${index}`,
+    prompt: 'Choose a review route.',
+    expected_output: 'Selects Routine.',
+  }));
+  const overflow = { id: 'overflow', prompt: '', expected_output: 'Selects Routine.' };
+
+  await skill(root, 'routing', {
+    evals: [...evals, { ...overflow, references: ['references/missing.md'] }],
+  });
+  await assert.rejects(loadLocalCatalog([root]), {
+    message: /^Reference must be a regular file: references\/missing\.md$/,
+  });
+
+  await skill(root, 'routing', { evals: [...evals, overflow] });
+  await assert.rejects(loadLocalCatalog([root]), { message: /^Catalog exceeds 10000 cases$/ });
 });
 
 for (const reference of [

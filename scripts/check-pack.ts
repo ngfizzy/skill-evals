@@ -66,6 +66,9 @@ const expected = [
   'src/catalog/skill-index.ts',
   'src/catalog/types.ts',
   'src/catalog/with-catalog.ts',
+  ...['eval-file-reader', 'evaluation-case', 'index', 'types'].map(
+    (name) => `src/catalog/cases/${name}.ts`,
+  ),
   ...['index', 'input', 'resolve', 'types'].map((name) => `src/catalog/sources/${name}.ts`),
   'src/catalog/sources/local/index.ts',
   'src/catalog/sources/local/skill-root.ts',
