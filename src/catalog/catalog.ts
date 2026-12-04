@@ -130,8 +130,8 @@ export class Catalog {
   }
 
   private checkSkillLimit(): void {
-    if (this.skills.size + this.dependencies.size >= 10_000)
-      throw new Error('Catalog exceeds 10000 skills');
+    if (this.skills.size + this.dependencies.size >= MAX_CATALOG_SKILLS)
+      throw new Error(`Catalog exceeds ${MAX_CATALOG_SKILLS} skills`);
   }
 
   private async loadEvals(name: string, skill: Skill): Promise<void> {
@@ -140,7 +140,8 @@ export class Catalog {
         if (this.cases.some((entry) => entry.key === key)) throw new Error(`Duplicate case ${key}`);
       },
       checkCapacity: () => {
-        if (this.cases.length >= 10_000) throw new Error('Catalog exceeds 10000 cases');
+        if (this.cases.length >= MAX_CATALOG_CASES)
+          throw new Error(`Catalog exceeds ${MAX_CATALOG_CASES} cases`);
       },
     });
     if (!file) return;
@@ -154,4 +155,6 @@ export class Catalog {
   }
 }
 
+const MAX_CATALOG_SKILLS = 10_000;
+const MAX_CATALOG_CASES = 10_000;
 const BUNDLE_LIMIT = 524_288;
