@@ -17,8 +17,7 @@ export class CatalogRoot {
     const budget = { entries: 0 };
 
     for (const root of roots) {
-      const skills = new Map<string, SkillRoot[]>();
-      await discoverSkills(root, [], skills, budget);
+      const skills = await CatalogRoot.discoverSkills(root, budget);
       sources.push(new CatalogRoot(root, skills));
     }
 
@@ -42,8 +41,57 @@ export class CatalogRoot {
     return { root, requires: await this.requires(name) };
   }
 
+  private static async discoverSkills(
+    root: SkillRoot,
+    budget: { entries: number },
+  ): Promise<Map<string, SkillRoot[]>> {
+    const skills = new Map<string, SkillRoot[]>();
+
+    async function depthFirstWalk(source: SkillRoot, path: readonly string[]): Promise<void> {
+      const { names } = await source.list();
+      budget.entries += names.length;
+      if (budget.entries > MAX_DISCOVERY_ENTRIES)
+        throw new Error(
+          `Skill discovery entry limit ${MAX_DISCOVERY_ENTRIES} exceeded at ${path.join('/') || '.'}; use a narrower --root`,
+        );
+
+      for (const name of [...names].sort()) {
+        if (DISCOVERY_EXCLUSIONS.has(name)) continue;
+        const kind = await source.entryKind(name);
+        if (name === 'SKILL.md') {
+          // Check containment for unsupported entrypoints without treating them as skills.
+          if (kind === 'other') await source.kind(name);
+          if (kind === 'file') {
+            const matches = skills.get(source.name);
+            if (matches) matches.push(source);
+            else skills.set(source.name, [source]);
+          }
+        }
+        if (kind !== 'directory') continue;
+
+        const childPath = [...path, name];
+        if (path.length === MAX_DISCOVERY_DEPTH)
+          throw new Error(
+            `Skill discovery depth limit ${MAX_DISCOVERY_DEPTH} exceeded at ${childPath.join('/')}; use a narrower --root`,
+          );
+        await depthFirstWalk(await source.directory(name), childPath);
+      }
+    }
+
+    await depthFirstWalk(root, []);
+    return skills;
+  }
+
   private externalDependencies(): Promise<Record<string, unknown>> {
-    return (this.manifest ??= readManifest(this.root));
+    return (this.manifest ??= this.readManifest());
+  }
+
+  private async readManifest(): Promise<Record<string, unknown>> {
+    const path = 'external-skills.yaml';
+    if ((await this.root.kind(path)) === 'missing') return {};
+
+    const document = mapping(parseYaml(await this.root.readText(path, SOURCE_LIMIT)));
+    return mapping(document.references ?? {});
   }
 
   private async requires(name: string): Promise<string[]> {
@@ -56,50 +104,8 @@ export class CatalogRoot {
   }
 }
 
-async function discoverSkills(
-  root: SkillRoot,
-  path: readonly string[],
-  skills: Map<string, SkillRoot[]>,
-  budget: { entries: number },
-): Promise<void> {
-  const { names } = await root.list();
-  budget.entries += names.length;
-  if (budget.entries > MAX_DISCOVERY_ENTRIES)
-    throw new Error(
-      `Skill discovery entry limit ${MAX_DISCOVERY_ENTRIES} exceeded at ${path.join('/') || '.'}; use a narrower --root`,
-    );
-
-  for (const name of [...names].sort()) {
-    if (name === '.git' || name === 'node_modules') continue;
-    const kind = await root.entryKind(name);
-    if (name === 'SKILL.md') {
-      // Check containment for unsupported entrypoints without treating them as skills.
-      if (kind === 'other') await root.kind(name);
-      if (kind === 'file') {
-        const matches = skills.get(root.name);
-        if (matches) matches.push(root);
-        else skills.set(root.name, [root]);
-      }
-    }
-    if (kind !== 'directory') continue;
-
-    const childPath = [...path, name];
-    if (path.length === MAX_DISCOVERY_DEPTH)
-      throw new Error(
-        `Skill discovery depth limit ${MAX_DISCOVERY_DEPTH} exceeded at ${childPath.join('/')}; use a narrower --root`,
-      );
-    await discoverSkills(await root.directory(name), childPath, skills, budget);
-  }
-}
-
-async function readManifest(root: SkillRoot): Promise<Record<string, unknown>> {
-  const path = 'external-skills.yaml';
-  if ((await root.kind(path)) === 'missing') return {};
-
-  const document = mapping(parseYaml(await root.readText(path, SOURCE_LIMIT)));
-  return mapping(document.references ?? {});
-}
-
 export const SOURCE_LIMIT = 2_097_152;
+
+const DISCOVERY_EXCLUSIONS = new Set(['.git', 'node_modules']);
 const MAX_DISCOVERY_DEPTH = 8;
 const MAX_DISCOVERY_ENTRIES = 10_000;
