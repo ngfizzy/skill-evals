@@ -1,10 +1,10 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ProcessTimeoutError } from '../../lib/runtime/process/index.ts';
+import { ProcessTimeoutError } from '../../../lib/runtime/process/index.ts';
+import type { GitRootInput } from '../types.ts';
 
-import { gitProcess, type GitCommandArgs } from './git-process.ts';
-import type { GitRootInput } from './types.ts';
+import { gitProcess, type GitCommandArgs } from './process.ts';
 
 type GitConfigEntry = readonly [key: string, value: string];
 

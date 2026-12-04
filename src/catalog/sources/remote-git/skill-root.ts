@@ -2,10 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
-import { GitCommand } from './git-command.ts';
-import { GitTree, type TreeEntry } from './git-tree.ts';
-import { isCommit } from './input.ts';
-import type { DirectoryListing, GitRootInput, GitSource, SkillRoot, SourceKind } from './types.ts';
+import { isCommit } from '../input.ts';
+import type { DirectoryListing, GitRootInput, GitSource, SkillRoot, SourceKind } from '../types.ts';
+
+import { GitCommand } from './command.ts';
+import { GitTree, type TreeEntry } from './tree.ts';
 
 export class GitSkillRoot implements SkillRoot {
   private constructor(

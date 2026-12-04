@@ -2,9 +2,9 @@ import type { Stats } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import { containedPath, exists, readBounded } from '../../lib/common/index.ts';
+import { containedPath, exists, readBounded } from '../../../lib/common/index.ts';
 
-import type { DirectoryListing, SkillRoot, SourceKind } from './types.ts';
+import type { DirectoryListing, SkillRoot, SourceKind } from '../types.ts';
 
 export class LocalSkillRoot implements SkillRoot {
   private constructor(

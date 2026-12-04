@@ -1,5 +1,6 @@
-import { isCommit } from './input.ts';
-import type { GitCommand } from './git-command.ts';
+import { isCommit } from '../input.ts';
+
+import type { GitCommand } from './command.ts';
 
 export class GitTree {
   private readonly entries = new Map<string, TreeEntry | undefined>();

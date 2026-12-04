@@ -1,5 +1,5 @@
-import { GitSkillRoot, type GitSnapshot } from './git.ts';
-import { LocalSkillRoot } from './local.ts';
+import { LocalSkillRoot } from './local/index.ts';
+import { GitSkillRoot, type GitSnapshot } from './remote-git/index.ts';
 import type { GitSource, RootInput, SkillRoot } from './types.ts';
 
 export async function resolveRoots(

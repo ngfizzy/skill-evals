@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path';
 
 import { z } from 'zod';
 
-import { ProcessManager } from '../../lib/runtime/process/index.ts';
+import { ProcessManager } from '../../../lib/runtime/process/index.ts';
 
 const argument = z
   .string()

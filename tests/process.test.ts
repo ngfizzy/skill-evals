@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { authLauncherProcess } from '../src/auth/runtime/launcher-command.ts';
-import { gitProcess } from '../src/catalog/sources/git-process.ts';
+import { gitProcess } from '../src/catalog/sources/remote-git/process.ts';
 import { evaluationProcess } from '../src/evaluation/runtime/process-commands.ts';
 import { ProcessTeardownError, type ProcessOptions } from '../src/lib/runtime/process/index.ts';
 

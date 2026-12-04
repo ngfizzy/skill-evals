@@ -66,17 +66,12 @@ const expected = [
   'src/catalog/skill-index.ts',
   'src/catalog/types.ts',
   'src/catalog/with-catalog.ts',
-  ...[
-    'git-command',
-    'git-process',
-    'git-tree',
-    'git',
-    'index',
-    'input',
-    'local',
-    'resolve',
-    'types',
-  ].map((name) => `src/catalog/sources/${name}.ts`),
+  ...['index', 'input', 'resolve', 'types'].map((name) => `src/catalog/sources/${name}.ts`),
+  'src/catalog/sources/local/index.ts',
+  'src/catalog/sources/local/skill-root.ts',
+  ...['command', 'index', 'process', 'skill-root', 'tree'].map(
+    (name) => `src/catalog/sources/remote-git/${name}.ts`,
+  ),
 
   'src/display/modes/interactive/app.tsx',
   'src/display/modes/interactive/ui/components/primitive/index.ts',
