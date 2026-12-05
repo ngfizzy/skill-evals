@@ -1,5 +1,5 @@
 import { selectRunDisplay, withRunDisplay, type TerminalIO } from '../../../display/index.ts';
-import { initializeEvaluation, prepareRun } from '../../../evaluation/index.ts';
+import { EvaluationInitializer, EvaluationRunPreparer } from '../../../evaluation/index.ts';
 
 import type { CommandContext, Runnable } from '../common/index.ts';
 
@@ -35,11 +35,16 @@ export class EvaluationCommand implements Runnable {
     if (signal?.aborted) abort();
 
     try {
-      const prepared = await prepareRun(request, controller.signal);
+      const prepared = await EvaluationRunPreparer.prepare(request, controller.signal);
       const openDisplay = selectRunDisplay(options, io, abort, controller.signal);
 
       const agent = await createEvaluationAgent(agentConfig, request.timeout);
-      const evaluation = await initializeEvaluation(request, prepared, agent, controller.signal);
+      const evaluation = await EvaluationInitializer.init(
+        request,
+        prepared,
+        agent,
+        controller.signal,
+      );
       const finalReport = await withRunDisplay(
         () =>
           openDisplay({
@@ -49,7 +54,7 @@ export class EvaluationCommand implements Runnable {
             bundles: new Map(prepared.cases.map(({ entry, bundle }) => [entry.key, bundle])),
           }),
         io,
-        evaluation.run,
+        (callbacks) => evaluation.run(callbacks),
       );
 
       const { summary } = finalReport;

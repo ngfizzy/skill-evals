@@ -89,7 +89,7 @@ lacks those capabilities. [Selector](runners/selector.ts) · [CLI terminal I/O](
   display with that checkpoint and passes `onPhase` and `onCaseSaved` into the initialized
   evaluation. The runner writes each result checkpoint before notifying the display and returns the
   persisted final checkpoint for display completion. [CLI dispatch](../cli/dispatch.ts) ·
-  [Evaluation setup](../evaluation/initialize-evaluation.ts) ·
+  [Evaluation setup](../evaluation/initialization/initializer.ts) ·
   [Checkpoint writes](../evaluation/batch-runner.ts)
 - **Saved report.** The CLI validates the report and opens the same display with `replay: true`.
   Plain mode prints the saved cases. Interactive mode starts with a finished snapshot. Replay reads

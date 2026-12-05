@@ -2,8 +2,8 @@ import { join } from 'node:path';
 
 import type { Agent } from '../../src/evaluation/common/agent.ts';
 import {
-  initializeEvaluation,
-  prepareRun,
+  EvaluationInitializer,
+  EvaluationRunPreparer,
   type EvaluationRequest,
 } from '../../src/evaluation/index.ts';
 
@@ -25,6 +25,6 @@ export async function initializeFixtureEvaluation(
     ...options,
   };
 
-  const prepared = await prepareRun(request, signal);
-  return initializeEvaluation(request, prepared, agent, signal);
+  const prepared = await EvaluationRunPreparer.prepare(request, signal);
+  return EvaluationInitializer.init(request, prepared, agent, signal);
 }

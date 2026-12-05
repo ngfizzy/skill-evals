@@ -6,11 +6,25 @@ import test from 'node:test';
 
 import { Catalog, withCatalog } from '../src/catalog/index.ts';
 import type { SkillRoot } from '../src/catalog/sources/index.ts';
+import { TextSkillBundler } from '../src/evaluation/preparation/skill-bundler.ts';
 import { readBounded } from '../src/lib/common/files.ts';
 
 import { loadLocalCatalog, temporary, skill, jsonCase, yamlCase } from './helpers/fixture.ts';
 
 const options = { skills: [], cases: [] };
+const textBundler = new TextSkillBundler();
+
+async function bundleSkill(
+  catalog: Catalog,
+  name: string,
+  references?: readonly string[],
+): Promise<string> {
+  return textBundler.bundle({
+    entry: await catalog.resolveSkill(name),
+    ...(references === undefined ? {} : { selectedReferences: references }),
+    resolveDependency: (dependency) => catalog.resolveSkill(dependency),
+  });
+}
 
 test('both formats preserve IDs, polarity, hashes, filters and candidate/rubric separation', async (t) => {
   const root = await temporary(t);
@@ -35,7 +49,7 @@ test('both formats preserve IDs, polarity, hashes, filters and candidate/rubric 
       assert.equal(entry.criteria.length, 2);
       assert.equal(catalog.cases[0]!.criteria[1]!.required, false);
 
-      const bundle = await catalog.bundle('negative');
+      const bundle = await bundleSkill(catalog, 'negative');
       assert.match(bundle, /routing\/SKILL.md/);
       assert.match(bundle, /Reference instruction/);
       assert.doesNotMatch(bundle, /Selects Routine\.|Choose a review route|expected_output/);
@@ -70,11 +84,14 @@ test('cross-root manifest dependencies, cycles and missing dependencies', async 
   await skill(other, 'negative', yamlCase, 'yaml');
   await writeFile(join(root, 'external-skills.yaml'), 'references:\n  routing: [negative]\n');
   const catalog = await loadLocalCatalog([root, other]);
-  const bundle = await catalog.bundle('routing');
-  assert.equal((bundle.match(/--- routing\/SKILL.md/g) ?? []).length, 1);
-  assert.match(bundle, /negative\/SKILL.md/);
+  const bundle = await bundleSkill(catalog, 'routing');
+  assert.equal(
+    bundle,
+    '\n\n--- negative/SKILL.md ---\n# negative\nUse Routine. Keep this bounded.\n' +
+      '\n\n--- routing/SKILL.md ---\n# routing\nUse Routine. Keep this bounded.\n',
+  );
   await assert.rejects(
-    (await loadLocalCatalog([root])).bundle('routing'),
+    bundleSkill(await loadLocalCatalog([root]), 'routing'),
     /Missing dependency negative/,
   );
 });
@@ -134,27 +151,27 @@ test('scoped bundles follow manifest and YAML dependencies without parsing their
     ['routing/small'],
   );
 
-  const focused = await catalog.bundle('routing', ['references/focus.md']);
+  const focused = await bundleSkill(catalog, 'routing', ['references/focus.md']);
   assert.deepEqual(
     [...focused.matchAll(/--- (\w+)\/SKILL.md/g)].map((item) => item[1]),
     ['leaf', 'helper', 'routing'],
   );
   assert.match(focused, /Focused instruction/);
   assert.doesNotMatch(focused, /Other instruction/);
-  assert.match(await catalog.bundle('routing'), /Other instruction/);
+  assert.match(await bundleSkill(catalog, 'routing'), /Other instruction/);
   assert.throws(() => catalog.select({ ...options, skills: ['helper'] }), /Unknown/);
 
   await writeFile(join(helper, 'eval.yaml'), 'requires: 42');
   const invalid = await loadLocalCatalog([first, second], { loadSkills });
-  await assert.rejects(invalid.bundle('routing'), /Invalid dependency metadata for helper/);
+  await assert.rejects(bundleSkill(invalid, 'routing'), /Invalid dependency metadata for helper/);
 
   const missing = await loadLocalCatalog([first], { loadSkills });
   assert.equal(missing.select(options).length, 1);
-  await assert.rejects(missing.bundle('routing'), /Missing dependency helper/);
+  await assert.rejects(bundleSkill(missing, 'routing'), /Missing dependency helper/);
 
   await skill(first, 'helper');
   const duplicate = await loadLocalCatalog([first, second], { loadSkills });
-  await assert.rejects(duplicate.bundle('routing'), /Duplicate skill helper/);
+  await assert.rejects(bundleSkill(duplicate, 'routing'), /Duplicate skill helper/);
 });
 
 test('duplicate skill names within a grouped root fail only when loaded or needed', async (t) => {
@@ -170,7 +187,7 @@ test('duplicate skill names within a grouped root fail only when loaded or neede
   );
   const scoped = await loadLocalCatalog([root], { loadSkills: ['negative'] });
   assert.equal(scoped.select(options)[0]!.key, 'negative/behavior-1');
-  await assert.rejects(scoped.bundle('negative'), /Duplicate skill routing within a root/);
+  await assert.rejects(bundleSkill(scoped, 'negative'), /Duplicate skill routing within a root/);
 });
 
 test('discovery ignores symlinked directories and repository and dependency metadata', async (t) => {
@@ -286,7 +303,7 @@ for (const kind of [
         kind.endsWith('file') ? join(other, 'SKILL.md') : other,
         join(path, 'references', kind.endsWith('file') ? 'escape.md' : 'escape'),
       );
-      await assert.rejects((await loadLocalCatalog([root])).bundle('routing'), /escapes/);
+      await assert.rejects(bundleSkill(await loadLocalCatalog([root]), 'routing'), /escapes/);
     } else await assert.rejects(loadLocalCatalog([root]), /escapes/);
   });
 }
@@ -297,10 +314,10 @@ test('reference cycles and oversized bundles are bounded; invalid UTF-8 is rejec
   await mkdir(join(path, 'references'));
   await symlink(join(path, 'references'), join(path, 'references', 'loop'));
   const catalog = await loadLocalCatalog([root]);
-  await assert.rejects(catalog.bundle('routing'), /cycle/);
+  await assert.rejects(bundleSkill(catalog, 'routing'), /cycle/);
   await unlink(join(path, 'references', 'loop'));
   await writeFile(join(path, 'references', 'large.md'), 'x'.repeat(524289));
-  await assert.rejects(catalog.bundle('routing'), /exceeds/);
+  await assert.rejects(bundleSkill(catalog, 'routing'), /exceeds/);
   await writeFile(join(path, 'bad'), Buffer.from([0xff]));
   await assert.rejects(readBounded(join(path, 'bad'), 32));
 });
@@ -325,12 +342,12 @@ test('focused references and explicit criteria are opt-in and do not leak other 
     catalog.cases[0]!.criteria.map((c) => c.required),
     [true, false],
   );
-  const focused = await catalog.bundle('routing', catalog.cases[0]!.references);
+  const focused = await bundleSkill(catalog, 'routing', catalog.cases[0]!.references);
   assert.match(focused, /routing\/SKILL.md/);
   assert.match(focused, /Chosen reference/);
   assert.doesNotMatch(focused, /Unrelated reference|Chooses Routine/);
-  assert.match(await catalog.bundle('routing'), /Unrelated reference/);
-  assert.doesNotMatch(await catalog.bundle('routing', []), /Chosen reference/);
+  assert.match(await bundleSkill(catalog, 'routing'), /Unrelated reference/);
+  assert.doesNotMatch(await bundleSkill(catalog, 'routing', []), /Chosen reference/);
   for (const reference of [
     'references/../SKILL.md',
     '../SKILL.md',
@@ -338,17 +355,17 @@ test('focused references and explicit criteria are opt-in and do not leak other 
     'references/./a.md',
     'references/none.md',
   ]) {
-    await assert.rejects(catalog.bundle('routing', [reference]));
+    await assert.rejects(bundleSkill(catalog, 'routing', [reference]));
   }
   await symlink(join(path, 'references/a.md'), join(path, 'references/alias.md'));
   assert.match(
-    await catalog.bundle('routing', ['references/alias.md']),
+    await bundleSkill(catalog, 'routing', ['references/alias.md']),
     /routing\/references\/alias.md/,
   );
   const outside = await temporary(t);
   await writeFile(join(outside, 'secret.md'), 'Private outside');
   await symlink(join(outside, 'secret.md'), join(path, 'references/escape.md'));
-  await assert.rejects(catalog.bundle('routing', ['references/escape.md']), /escapes/);
+  await assert.rejects(bundleSkill(catalog, 'routing', ['references/escape.md']), /escapes/);
 });
 
 for (const criteria of [{}, { must: [] }, { must: ['Valid'], unexpected: [] }]) {

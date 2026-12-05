@@ -136,13 +136,17 @@ const expected = [
   'src/evaluation/common/schemas.ts',
   'src/evaluation/helpers.ts',
   'src/evaluation/index.ts',
+  ...['index', 'initializer', 'initialized-evaluation'].map(
+    (name) => `src/evaluation/initialization/${name}.ts`,
+  ),
   ...['helpers', 'judge', 'output-schema', 'prompt', 'types'].map(
     (name) => `src/evaluation/judge/${name}.ts`,
   ),
   ...['operator', 'prompt', 'types'].map((name) => `src/evaluation/operator/${name}.ts`),
   'src/evaluation/orchestrator.ts',
-  'src/evaluation/prepare-run.ts',
-  'src/evaluation/initialize-evaluation.ts',
+  ...['evaluation-run-preparer', 'skill-bundler'].map(
+    (name) => `src/evaluation/preparation/${name}.ts`,
+  ),
   ...['helpers', 'index', 'inspection', 'schema', 'types', 'writer'].map(
     (name) => `src/evaluation/report/${name}.ts`,
   ),

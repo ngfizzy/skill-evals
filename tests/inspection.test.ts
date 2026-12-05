@@ -30,7 +30,7 @@ async function runWithPlainDisplay(
       return display;
     },
     io,
-    evaluation.run,
+    (callbacks) => evaluation.run(callbacks),
   );
 }
 

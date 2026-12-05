@@ -5,6 +5,6 @@ export type {
   EvaluationCase,
   Judgment,
 } from './common/schemas.ts';
-export { initializeEvaluation } from './initialize-evaluation.ts';
-export { prepareRun } from './prepare-run.ts';
+export { EvaluationInitializer } from './initialization/index.ts';
+export { EvaluationRunPreparer } from './preparation/evaluation-run-preparer.ts';
 export type { EvaluationPhase, EvaluationRequest, PreparedCase } from './types.ts';

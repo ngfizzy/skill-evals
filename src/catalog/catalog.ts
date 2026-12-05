@@ -1,7 +1,7 @@
 import { message } from '../lib/common/index.ts';
 
 import { EvalFileReader, type EvaluationCase } from './cases/index.ts';
-import { referenceFiles, validateReference, validateSkillName } from './helpers.ts';
+import { validateSkillName } from './helpers.ts';
 import { SkillIndex } from './skill-index.ts';
 import type { SkillRoot } from './sources/index.ts';
 import type { CatalogLoadOptions, CatalogSelection, Skill } from './types.ts';
@@ -48,43 +48,11 @@ export class Catalog {
     return options.limit === undefined ? selected : selected.slice(0, options.limit);
   }
 
-  async bundle(name: string, selectedReferences?: readonly string[]): Promise<string> {
-    return this.collectBundle(name, new Set(), selectedReferences);
-  }
-
-  private async collectBundle(
-    name: string,
-    visited: Set<string>,
-    selectedReferences?: readonly string[],
-  ): Promise<string> {
-    if (visited.has(name)) return '';
+  async resolveSkill(name: string): Promise<Skill> {
     const skill =
       this.skills.get(name) ?? this.dependencies.get(name) ?? (await this.loadDependency(name));
     if (!skill) throw new Error(`Missing dependency ${name}; add its repository with --root`);
-
-    visited.add(name);
-    const parts: string[] = [];
-    for (const dependency of skill.requires)
-      parts.push(await this.collectBundle(dependency, visited));
-
-    const files = ['SKILL.md'];
-    if (selectedReferences !== undefined) {
-      for (const reference of selectedReferences) {
-        await validateReference(skill.root, reference);
-        files.push(reference);
-      }
-    } else if ((await skill.root.kind('references')) !== 'missing') {
-      files.push(...(await referenceFiles(skill.root, 'references')));
-    }
-
-    for (const path of files) {
-      const content = await skill.root.readText(path, BUNDLE_LIMIT);
-      parts.push(`\n--- ${name}/${path.split('\\').join('/')} ---\n${content}`);
-      if (Buffer.byteLength(parts.join('\n')) > BUNDLE_LIMIT)
-        throw new Error(`Skill bundle exceeds 512 KiB: ${name}`);
-    }
-
-    return parts.join('\n');
+    return skill;
   }
 
   private async loadFromIndex(index: SkillIndex, names: readonly string[]): Promise<void> {
@@ -157,4 +125,3 @@ export class Catalog {
 
 const MAX_CATALOG_SKILLS = 10_000;
 const MAX_CATALOG_CASES = 10_000;
-const BUNDLE_LIMIT = 524_288;

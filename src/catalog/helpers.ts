@@ -13,29 +13,6 @@ export function parseYaml(content: string): unknown {
   return document.toJS({ maxAliasCount: 0 });
 }
 
-export async function referenceFiles(
-  root: SkillRoot,
-  directory: string,
-  seen = new Set<string>(),
-  budget = { count: 0 },
-): Promise<string[]> {
-  const { identity, names } = await root.list(directory);
-  if (seen.has(identity)) throw new Error(`Reference directory cycle: ${root.source(directory)}`);
-  seen.add(identity);
-
-  const result: string[] = [];
-  for (const name of [...names].sort()) {
-    if (++budget.count > 10_000) throw new Error('Too many reference entries');
-    const path = `${directory}/${name}`;
-    const kind = await root.kind(path);
-    if (kind === 'missing') throw new Error(`Missing reference entry: ${root.source(path)}`);
-    if (kind === 'directory') result.push(...(await referenceFiles(root, path, seen, budget)));
-    else if (name.endsWith('.md')) result.push(path);
-  }
-
-  return result.sort();
-}
-
 export async function validateReference(root: SkillRoot, reference: string): Promise<void> {
   if (
     !MARKDOWN_REFERENCE_PATH_PATTERN.test(reference) ||
