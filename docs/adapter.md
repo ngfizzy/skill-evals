@@ -1,15 +1,13 @@
 # Codex adapter
 
 The adapter runs the official `@openai/codex` dependency at `0.165.0` on macOS and Linux by default.
-It resolves the package from the runner's installation and starts its launcher with Bun.
-`--codex PATH` selects a different executable. Preflight checks the exact version, required flags
-and named feature availability. New versions fail closed until their tool/configuration changes are
-audited. The current evaluation adapter uses the existing Codex login. The internal authentication
-service described below has a separate store and is not connected to evaluation commands yet.
+It resolves the native executable from the installation. `--codex PATH` selects another trusted copy
+of the audited native executable. Preflight checks the exact version, required flags and named
+features. New versions require a new isolation audit. Both evaluation adapters use the dedicated
+ChatGPT login described below.
 
-The CLI executes TypeScript directly with Bun 1.4.4+. Its subprocess adapter continues to use the
-Node-compatible child_process APIs, including POSIX process groups. Timeout, abort and leader-exit
-cleanup are tested under Bun.
+The CLI executes TypeScript with Bun. Evaluation requires Bun 1.4.4 for the audited credential lock
+binding and uses POSIX process groups for cleanup.
 
 ## Process and session boundaries
 
@@ -30,11 +28,9 @@ files are bounded and must be regular UTF-8 files.
 
 Processes run in their own POSIX group. Timeout, cancellation, combined stdout/stderr overflow and
 leader exit terminate that group, including children holding inherited pipes open. The output bound
-is 2 MiB per call; diagnostic errors retain a bounded tail. Windows is intentionally unsupported
-until an equivalent process-tree cleanup implementation exists. This does not contain a malicious
-process that creates an independent process group; use a trusted Codex binary. Caller SIGKILL cannot
-run cleanup handlers; use SIGINT/SIGTERM to stop a run cleanly. Preflight probes have a 20-second
-bound each.
+is 2 MiB per call. Evaluation diagnostics use fixed reasons. The isolation and cleanup model relies
+on a trusted native executable and POSIX process groups. Use SIGINT or SIGTERM to stop a run and
+save its partial report. Preflight probes have a 20-second bound each.
 
 The model still communicates with the provider. Managed host requirements can block an invocation.
 Host authentication and policy remain trusted dependencies; this package cannot override enforced
@@ -49,8 +45,7 @@ makes no model calls.
 ## Dedicated authentication service
 
 Run `skill-evals auth login`, `skill-evals auth status` or `skill-evals auth logout` to manage the
-dedicated ChatGPT login. Login displays the sign-in URL. The evaluator still uses the existing Codex
-login. The authentication service is internal to the package.
+dedicated ChatGPT login. Login displays the sign-in URL. Both evaluation adapters use this login.
 
 The store is `$XDG_DATA_HOME/skill-evals/codex-auth`, or `$HOME/.local/share/skill-evals/codex-auth`
 when `XDG_DATA_HOME` is unset. The service rejects a store that resolves to the normal `CODEX_HOME`,
@@ -112,13 +107,44 @@ Run `bun run audit:auth-lock` to verify that the packaged native Codex retains t
 after its launcher dies and releases it on exit. It uses a temporary localhost mock without account
 credentials or model calls. The audit accepts an optional native executable path for platform tests.
 
+## Evaluation adapters
+
+Use `--adapter sdk` to try the pinned Codex SDK 0.165.0 or `--adapter cli` to select the default
+direct adapter. Candidate and judge use the selected adapter in separate, isolated calls. Each SDK
+call starts a new thread. Native Codex sees fresh working, temporary, home and configuration paths
+and a temporary link to the dedicated credential file.
+
+The evaluation runtime starts a launcher for preflight, checks readiness under a credential lease,
+and releases that lease before the first checkpoint. Each candidate or judge turn then gets a fresh
+launcher and lease. The evaluation launcher establishes and owns the native process group. It
+authorizes the waiting native gate over an inherited pipe after group registration. The gate starts
+native Codex with lock descriptor 3.
+
+For SDK turns, the general process supervisor owns a separate group for the SDK worker and bridge.
+The SDK starts the bridge executable through `codexPathOverride`. The bridge sends one request over
+a private Unix socket. The Codex transport validates it against the expected model, effort, prompt
+and schema before the evaluation launcher starts the native group.
+
+The Codex transport bounds combined native stdout and stderr to 2 MiB and checks stdout as UTF-8
+before sending it to the SDK. The SDK worker has a separate result limit. The launcher stops native
+descendants on timeout, cancellation, leader exit, SDK worker failure or bridge loss. On CLI parent
+exit the launcher still stops the writers and removes the temporary workspace before releasing its
+lease. Native Codex retains the inherited lock while it runs. If cleanup cannot be verified, the
+launcher reports the failure and the store stays protected.
+
+Missing login exits 2 with the sign-in command before any model call. Permanent refresh failure
+during a run saves an incomplete report with an unscored error. Replay, help and listing work
+offline. The audited evaluation scope is Bun 1.4.4, Codex CLI and SDK 0.165.0, macOS ARM64, and
+Linux ARM64/x86_64 with glibc or musl. Intel macOS awaits an audit.
+
 ## Provider extension boundary
 
 The internal `Agent` interface supplies `preflight`, version metadata and bounded `call` operations
-with model, reasoning effort, optional output schema and cancellation signal. The evaluator owns
-prompts and deterministic validation; the adapter owns isolation, transport and response extraction.
-No additional provider is required for this release. This internal boundary is not a supported
-library API.
+with model, reasoning effort, optional output schema and cancellation signal.
+`src/evaluation/runtime/` owns the launcher request, credential lease, workspace and cleanup notice.
+`src/lib/adaptors/codex/` owns native arguments, probes, SDK execution, bridge messages and event
+parsing. Shared supervision and bounded process I/O live in `src/lib/runtime/process/`. The package
+exposes the CLI.
 
 ## Primary references
 

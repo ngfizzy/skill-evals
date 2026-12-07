@@ -119,6 +119,32 @@ test('only evaluation loads the Codex agent module', async (t) => {
   await assert.rejects(stat(output), { code: 'ENOENT' });
 });
 
+test('EvaluationRun writes and returns a report without a display', async (t) => {
+  const { root, executable } = await setup(t);
+  const output = join(root, 'report.json');
+  const args = ['--root', root, '--codex', executable, '--model', 'fixture', '--output', output];
+  const script = `
+    import { EvaluationRun } from './src/cli/commands/evaluate/evaluation-run.ts';
+    import { parseEvaluationOptions } from './src/cli/commands/evaluate/parser.ts';
+
+    const { agent, ...request } = parseEvaluationOptions(${JSON.stringify(args)});
+    const report = await new EvaluationRun(request, agent, new AbortController().signal).run();
+    console.log(JSON.stringify(report));
+  `;
+  const result = spawnSync(process.execPath, ['--no-env-file', '--eval', script], {
+    encoding: 'utf8',
+    timeout: 10000,
+    env: { ...process.env, ...syntheticAuthEnvironment(root) },
+  });
+
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  const saved = await Bun.file(output).json();
+  assert.equal(saved.summary.passed, 1);
+  assert.deepEqual(JSON.parse(result.stdout), saved);
+});
+
 test('offline listing works without Codex; filters, explicit model and bounds fail closed', async (t) => {
   const { root } = await setup(t);
   assert.equal(invoke(root, ['--list', '--limit', '2147483']).status, 0);

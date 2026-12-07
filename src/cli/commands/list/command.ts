@@ -19,8 +19,8 @@ export class ListCommand implements Runnable {
 
   async run(): Promise<number> {
     const { options, io } = this;
-    const signal = this.signal ?? new AbortController().signal;
-
+ 
+   const signal = this.signal ?? new AbortController().signal;
     const selected = await withCatalog(options.catalog, signal, (catalog) =>
       catalog.select(options.selection),
     );

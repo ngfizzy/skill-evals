@@ -1,8 +1,8 @@
 # Display architecture
 
 The display presents live evaluations and saved reports in plain text or an interactive terminal UI.
-Evaluation produces case results, the report layer persists them, and the display presents the
-checkpoints it receives.
+Evaluation produces case results, [`evaluation/report/`](../evaluation/report/index.ts) persists and
+reads them, and the display presents the checkpoints it receives.
 
 ## Import direction
 
@@ -11,8 +11,18 @@ shows the dynamic import in `InteractiveRunDisplay.open()`.
 
 ```mermaid
 flowchart TD
-    Cli["CLI dispatcher"] --> Facade["display/index.ts"]
-    Cli --> Evaluation["Evaluation setup and execution"]
+    subgraph CliModule["cli/"]
+        Cli["dispatch.ts"] --> EvalCommand["commands/evaluate/command.ts"]
+        Cli --> ViewCommand["commands/view/command.ts"]
+        EvalCommand --> EvalRun["commands/evaluate/evaluation-run.ts"]
+    end
+    EvalRun --> Facade["display/index.ts"]
+    ViewCommand --> Facade
+    subgraph EvaluationDomain["evaluation/"]
+        Evaluation["Setup and execution"] --> Report["report/"]
+    end
+    EvalRun --> Evaluation
+    ViewCommand -->|saved report replay| Report
     Facade -->|via runners/index.ts| Selector["runners/selector.ts"]
     Facade -->|via runners/index.ts| Lifecycle["runners/with-run-display.ts"]
     Selector -->|via modes/index.ts| PlainRunner["Plain runner"]
@@ -78,23 +88,27 @@ case entries, current phase, and completion state for the React view.
 
 ## Opening a display
 
+The [CLI dispatcher](../cli/dispatch.ts) constructs a command and executes it through the shared
+`Runnable` contract. The evaluate and view commands open displays.
+
 The CLI supplies parsed display options and `TerminalIO`. The selector returns an opener that takes
 a checkpoint, the case entries, the report path and optional skill bundles. Interactive mode
 requires TTY stdin and stdout and a `TERM` value other than `dumb`. `auto` chooses interactive when
 those conditions hold and plain mode otherwise. Explicit `interactive` fails early when the terminal
 lacks those capabilities. [Selector](runners/selector.ts) · [CLI terminal I/O](../cli/console-io.ts)
 
-- **Live evaluation.** The CLI prepares the cases, then selects the display before agent preflight.
-  Evaluation setup runs preflight and writes the initial report checkpoint. The CLI opens the
-  display with that checkpoint and passes `onPhase` and `onCaseSaved` into the initialized
+- **Live evaluation.** `EvaluationRun` prepares cases, then selects a display if configured.
+  Evaluation setup runs preflight and writes the initial report checkpoint. With a display, the run
+  opens it with that checkpoint and passes `onPhase` and `onCaseSaved` into the initialized
   evaluation. The runner writes each result checkpoint before notifying the display and returns the
-  persisted final checkpoint for display completion. [CLI dispatch](../cli/dispatch.ts) ·
+  persisted final checkpoint. A run without a display still writes its report.
+  [Evaluation run](../cli/commands/evaluate/evaluation-run.ts) ·
   [Evaluation setup](../evaluation/initialization/initializer.ts) ·
   [Checkpoint writes](../evaluation/batch-runner.ts)
 - **Saved report.** The CLI validates the report and opens the same display with `replay: true`.
   Plain mode prints the saved cases. Interactive mode starts with a finished snapshot. Replay reads
-  the saved report and runs offline. [CLI dispatch](../cli/dispatch.ts) ·
-  [Report inspection](../report/inspection.ts)
+  the saved report and runs offline. [View command](../cli/commands/view/command.ts) ·
+  [Report inspection](../evaluation/report/inspection.ts)
 
 ## State and terminal ownership
 

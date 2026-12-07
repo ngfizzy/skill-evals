@@ -44,6 +44,7 @@ const expected = [
   ),
   ...['evaluate', 'help', 'list', 'view'].map((name) => `src/cli/commands/${name}/flags.ts`),
   'src/cli/commands/evaluate/agent-factory.ts',
+  'src/cli/commands/evaluate/evaluation-run.ts',
 
   'src/auth/index.ts',
   'src/auth/service.ts',

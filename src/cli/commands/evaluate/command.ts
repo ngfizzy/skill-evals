@@ -1,9 +1,8 @@
-import { selectRunDisplay, withRunDisplay, type TerminalIO } from '../../../display/index.ts';
-import { EvaluationInitializer, EvaluationRunPreparer } from '../../../evaluation/index.ts';
+import type { TerminalIO } from '../../../display/index.ts';
 
 import type { CommandContext, Runnable } from '../common/index.ts';
 
-import { createEvaluationAgent } from './agent-factory.ts';
+import { EvaluationRun } from './evaluation-run.ts';
 import { parseEvaluationOptions, type EvaluationOptions } from './parser.ts';
 
 export class EvaluationCommand implements Runnable {
@@ -35,27 +34,9 @@ export class EvaluationCommand implements Runnable {
     if (signal?.aborted) abort();
 
     try {
-      const prepared = await EvaluationRunPreparer.prepare(request, controller.signal);
-      const openDisplay = selectRunDisplay(options, io, abort, controller.signal);
-
-      const agent = await createEvaluationAgent(agentConfig, request.timeout);
-      const evaluation = await EvaluationInitializer.init(
-        request,
-        prepared,
-        agent,
-        controller.signal,
-      );
-      const finalReport = await withRunDisplay(
-        () =>
-          openDisplay({
-            initialCheckpoint: evaluation.initialCheckpoint,
-            entries: prepared.selected,
-            path: evaluation.reportPath,
-            bundles: new Map(prepared.cases.map(({ entry, bundle }) => [entry.key, bundle])),
-          }),
-        io,
-        (callbacks) => evaluation.run(callbacks),
-      );
+      const finalReport = await new EvaluationRun(request, agentConfig, controller.signal)
+        .withDisplay({ options, io, abort })
+        .run();
 
       const { summary } = finalReport;
       if (summary.errors || summary.pending || finalReport.interrupted) return 2;

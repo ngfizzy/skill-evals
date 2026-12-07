@@ -25,12 +25,14 @@ same step together.
 
 Load OpenTUI dynamically for interactive mode only. Keep plain output usable without initializing
 the native renderer. Share case sections across both views, and never infer skill boundaries by
-splitting the recorded prompt. Keep each interactive React component in its own file under
-`src/display/components/`. Define custom hooks in `src/display/hooks/` and context objects in
-`src/display/contexts/`. Components import the hooks and context they use. When a component chooses
-between distinct views, return a named component for each branch.
+splitting the recorded prompt. Keep the interactive mount and `app.tsx` at the mode root. Keep each
+component under `ui/` in its own file. Put reusable controls in `ui/components/primitive/`,
+evaluation components in `ui/components/semantic/`, and screen assembly and local components in
+`ui/screen/`. Primitives use display values and theme support. Define custom hooks in the mode's
+`hooks/` directory and context objects in `contexts/`. Components import the hooks and context they
+use. When a component chooses between distinct views, return a named component for each branch.
 
-Run `bun run check`, `bun test`, `bun run pack:check`, `bun run install:check` and markdownlint on
-touched Markdown before handoff. Live tests are explicit and bounded. Any source change requires the
-workspace's fresh-context review gate. Public release, npm publish, repository visibility, merge and
-consumer migration remain separate actions.
+Run `bun run check`, `bun run test`, `bun run pack:check`, `bun run install:check` and markdownlint
+on touched Markdown before handoff. Live tests are explicit and bounded. Any source change requires
+the workspace's fresh-context review gate. Public release, npm publish, repository visibility, merge
+and consumer migration remain separate actions.

@@ -119,3 +119,8 @@ reports across repeats and report pass, fail and error counts separately.
 
 Reports are private artifacts: they may contain source locations, full skill instructions and model
 text. Never commit real reports into a distributable skill or package.
+
+Reports may include `isolation_profile` and `sdk_version` alongside the existing native
+`agent_version`. After a permanent renewal failure the result may include
+`error_reason: "login-required"` and the run remains incomplete. These fields are optional when
+reading older reports.

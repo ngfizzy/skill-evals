@@ -6,6 +6,11 @@ import type { SkillRoot } from '../sources/index.ts';
 import { EvaluationCase } from './evaluation-case.ts';
 import type { CaseAdmission, CaseContext, CaseDraft } from './types.ts';
 
+const YAML_EVAL = { name: 'yaml', path: 'eval.yaml' } as const;
+const SUPPORTED_EVAL_FORMATS = [YAML_EVAL, { name: 'json', path: 'evals/evals.json' }] as const;
+
+type SupportedEvalFormat = (typeof SUPPORTED_EVAL_FORMATS)[number];
+
 interface LoadedEvalFile {
   requires: string[];
   cases: AsyncIterable<EvaluationCase>;
@@ -22,18 +27,17 @@ export class EvalFileReader {
     root: SkillRoot,
     admission: CaseAdmission,
   ): Promise<LoadedEvalFile | undefined> {
-    const hasYaml = (await root.kind(YAML_EVAL)) !== 'missing';
-    const hasJson = (await root.kind(JSON_EVAL)) !== 'missing';
-    if (hasYaml && hasJson) throw new Error(`Ambiguous eval formats for ${skill}`);
-    if (!hasYaml && !hasJson) return undefined;
+    const format = await EvalFileReader.detectFormat(root, skill);
+    if (format === undefined) return undefined;
 
-    const sourcePath = hasYaml ? YAML_EVAL : JSON_EVAL;
+    const { name, path: sourcePath } = format;
+    const isYaml = name === 'yaml';
     const content = await root.readText(sourcePath, SOURCE_LIMIT);
-    const document = mapping(hasYaml ? parseYaml(content) : JSON.parse(content));
+    const document = mapping(isYaml ? parseYaml(content) : JSON.parse(content));
     const source = { path: root.source(sourcePath), hash: sha256(content) };
     const context = { skill, source };
 
-    const { requires, drafts } = hasYaml
+    const { requires, drafts } = isYaml
       ? EvalFileReader.fromYaml(document, context)
       : EvalFileReader.fromJson(document, context);
 
@@ -41,10 +45,25 @@ export class EvalFileReader {
   }
 
   static async readRequires(root: SkillRoot): Promise<string[]> {
-    if ((await root.kind(YAML_EVAL)) === 'missing') return [];
+    if ((await root.kind(YAML_EVAL.path)) === 'missing') return [];
 
-    const document = mapping(parseYaml(await root.readText(YAML_EVAL, SOURCE_LIMIT)));
+    const document = mapping(parseYaml(await root.readText(YAML_EVAL.path, SOURCE_LIMIT)));
     return strings(document.requires ?? []);
+  }
+
+  private static async detectFormat(
+    root: SkillRoot,
+    skill: string,
+  ): Promise<SupportedEvalFormat | undefined> {
+    let detected: SupportedEvalFormat | undefined;
+
+    for (const format of SUPPORTED_EVAL_FORMATS) {
+      if ((await root.kind(format.path)) === 'missing') continue;
+      if (detected !== undefined) throw new Error(`Ambiguous eval formats for ${skill}`);
+      detected = format;
+    }
+
+    return detected;
   }
 
   private static fromYaml(
@@ -132,6 +151,3 @@ export class EvalFileReader {
     ];
   }
 }
-
-const YAML_EVAL = 'eval.yaml';
-const JSON_EVAL = 'evals/evals.json';
