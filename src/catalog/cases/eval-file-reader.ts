@@ -1,6 +1,6 @@
 import type { Criterion } from '../../evaluation/index.ts';
 import { array, mapping, sha256, strings } from '../../lib/common/index.ts';
-import { parseYaml, SOURCE_LIMIT, validateReference } from '../helpers.ts';
+import { parseYaml, SOURCE_LIMIT, validateReference } from '../common/index.ts';
 import type { SkillRoot } from '../sources/index.ts';
 
 import { EvaluationCase } from './evaluation-case.ts';

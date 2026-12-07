@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { canonicalGitUrl } from '../../catalog/sources/input.ts';
+import { canonicalGitUrl } from '../../catalog/sources/common/index.ts';
 import { caseResultSchema } from '../common/schemas.ts';
 
 const LOWERCASE_SHA1_COMMIT_ID_PATTERN = /^[a-f0-9]{40}$/u;

@@ -1,5 +1,5 @@
-import type { GitSnapshot } from './remote-git/index.ts';
-import type { GitSource, SkillRoot } from './types.ts';
+import type { GitSource, SkillRoot } from '../common/index.ts';
+import type { GitSnapshot } from '../remote-git/index.ts';
 
 export class ResolvedRoots {
   constructor(

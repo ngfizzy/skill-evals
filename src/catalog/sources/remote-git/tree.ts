@@ -1,4 +1,4 @@
-import { isCommit } from '../input.ts';
+import { isCommit } from '../common/index.ts';
 
 import type { GitCommand } from './command.ts';
 

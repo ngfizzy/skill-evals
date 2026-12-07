@@ -1,10 +1,14 @@
 import { message } from '../lib/common/index.ts';
 
 import { EvalFileReader, type EvaluationCase } from './cases/index.ts';
-import { validateSkillName } from './helpers.ts';
+import {
+  validateSkillName,
+  type CatalogLoadOptions,
+  type CatalogSelection,
+  type Skill,
+} from './common/index.ts';
 import { SkillIndex } from './skill-index.ts';
 import type { SkillRoot } from './sources/index.ts';
-import type { CatalogLoadOptions, CatalogSelection, Skill } from './types.ts';
 
 export class Catalog {
   private readonly skills = new Map<string, Skill>();

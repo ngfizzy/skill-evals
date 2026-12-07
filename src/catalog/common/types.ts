@@ -1,4 +1,4 @@
-import type { SkillRoot } from './sources/index.ts';
+import type { SkillRoot } from '../sources/index.ts';
 
 export interface Skill {
   root: SkillRoot;

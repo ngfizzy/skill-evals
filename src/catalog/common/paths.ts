@@ -1,17 +1,4 @@
-import { parseDocument } from 'yaml';
-
-import type { SkillRoot } from './sources/index.ts';
-
-export function parseYaml(content: string): unknown {
-  const document = parseDocument(content, { schema: 'core', uniqueKeys: true });
-  if (document.errors.length || document.warnings.length) {
-    throw new Error(
-      `Invalid YAML: ${[...document.errors, ...document.warnings].map((error) => error.message).join('; ')}`,
-    );
-  }
-
-  return document.toJS({ maxAliasCount: 0 });
-}
+import type { SkillRoot } from '../sources/index.ts';
 
 export async function validateReference(root: SkillRoot, reference: string): Promise<void> {
   if (
@@ -35,8 +22,6 @@ export function validateSkillName(name: string): void {
   )
     throw new Error('Skill names must be single directory components');
 }
-
-export const SOURCE_LIMIT = 2_097_152;
 
 const MARKDOWN_REFERENCE_PATH_PATTERN = /^references\/.+\.md$/;
 const SKILL_NAME_SEPARATOR_OR_CONTROL_PATTERN = /[/\\\x00-\x1f\x7f]/;

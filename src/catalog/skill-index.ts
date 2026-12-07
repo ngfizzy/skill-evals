@@ -1,8 +1,7 @@
 import { mapping, message, strings } from '../lib/common/index.ts';
 
-import { parseYaml, SOURCE_LIMIT } from './helpers.ts';
+import { parseYaml, SOURCE_LIMIT, type Skill } from './common/index.ts';
 import type { SkillRoot } from './sources/index.ts';
-import type { Skill } from './types.ts';
 
 export class SkillIndex {
   private manifest?: Promise<Record<string, unknown>>;

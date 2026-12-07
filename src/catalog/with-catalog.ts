@@ -1,6 +1,6 @@
 import { Catalog } from './catalog.ts';
+import type { CatalogInput } from './common/index.ts';
 import { RootResolver, type GitSource } from './sources/index.ts';
-import type { CatalogInput } from './types.ts';
 
 export async function withCatalog<T>(
   { roots, ...loadOptions }: CatalogInput,

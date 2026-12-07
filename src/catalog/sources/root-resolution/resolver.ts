@@ -1,8 +1,8 @@
-import { parseRootInput } from './input.ts';
-import { LocalSkillRoot } from './local/index.ts';
-import { GitSkillRoot, type GitSnapshot } from './remote-git/index.ts';
-import { ResolvedRoots } from './resolved-roots.ts';
-import type { SkillRoot } from './types.ts';
+import { parseRootInput, type SkillRoot } from '../common/index.ts';
+import { LocalSkillRoot } from '../local/index.ts';
+import { GitSkillRoot, type GitSnapshot } from '../remote-git/index.ts';
+
+import { ResolvedRoots } from './resolved.ts';
 
 export class RootResolver {
   static async open(values: readonly string[], signal: AbortSignal): Promise<ResolvedRoots> {

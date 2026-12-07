@@ -62,21 +62,22 @@ const expected = [
   ].map((name) => `src/auth/runtime/${name}.ts`),
 
   'src/catalog/catalog.ts',
-  'src/catalog/helpers.ts',
   'src/catalog/index.ts',
   'src/catalog/skill-index.ts',
-  'src/catalog/types.ts',
   'src/catalog/with-catalog.ts',
   ...['eval-file-reader', 'evaluation-case', 'index', 'types'].map(
     (name) => `src/catalog/cases/${name}.ts`,
   ),
-  ...['index', 'input', 'resolved-roots', 'root-resolver', 'types'].map(
-    (name) => `src/catalog/sources/${name}.ts`,
-  ),
+  ...['index', 'limits', 'paths', 'types', 'yaml'].map((name) => `src/catalog/common/${name}.ts`),
+  'src/catalog/sources/index.ts',
+  ...['index', 'input', 'types'].map((name) => `src/catalog/sources/common/${name}.ts`),
   'src/catalog/sources/local/index.ts',
   'src/catalog/sources/local/skill-root.ts',
   ...['command', 'index', 'process', 'skill-root', 'tree'].map(
     (name) => `src/catalog/sources/remote-git/${name}.ts`,
+  ),
+  ...['index', 'resolved', 'resolver'].map(
+    (name) => `src/catalog/sources/root-resolution/${name}.ts`,
   ),
 
   'src/display/modes/interactive/app.tsx',

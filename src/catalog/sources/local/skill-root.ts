@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 
 import { containedPath, exists, readBounded } from '../../../lib/common/index.ts';
 
-import type { DirectoryListing, SkillRoot, SourceKind } from '../types.ts';
+import type { DirectoryListing, SkillRoot, SourceKind } from '../common/index.ts';
 
 export class LocalSkillRoot implements SkillRoot {
   private constructor(

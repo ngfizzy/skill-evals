@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ProcessTimeoutError } from '../../../lib/runtime/process/index.ts';
-import type { GitRootInput } from '../types.ts';
+import type { GitRootInput } from '../common/index.ts';
 
 import { gitProcess, type GitCommandArgs } from './process.ts';
 
