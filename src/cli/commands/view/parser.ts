@@ -9,8 +9,9 @@ import {
 
 import { viewFlags } from './flags.ts';
 
-export interface ViewOptions extends DisplayOptions {
-  path: string;
+export interface ViewOptions {
+  reportPath: string;
+  display: DisplayOptions;
 }
 
 export function parseViewOptions(args: readonly string[]): ViewOptions {
@@ -18,5 +19,8 @@ export function parseViewOptions(args: readonly string[]): ViewOptions {
   const values = validateFlagValues(flags, displayFlagValues);
 
   if (!flags.view) throw new Error('--view requires a report path');
-  return { path: flags.view, ...buildDisplayOptions(values, flags['full-input']) };
+  return {
+    reportPath: flags.view,
+    display: buildDisplayOptions(values, flags['full-input']),
+  };
 }

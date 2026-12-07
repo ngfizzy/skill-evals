@@ -8,4 +8,10 @@ export {
   writeStatusLine,
 } from './terminal/index.ts';
 export type { TerminalCapabilities, TerminalIO } from './terminal/index.ts';
-export type { DisplayInput, DisplayOptions, RunDisplay } from './types.ts';
+export type {
+  DisplayInput,
+  DisplayOptions,
+  LiveDisplayInput,
+  ReplayDisplayInput,
+  RunDisplay,
+} from './types.ts';

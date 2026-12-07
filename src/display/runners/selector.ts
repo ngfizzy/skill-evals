@@ -1,14 +1,26 @@
-import type { DisplayInput, DisplayOptions, RunDisplay, TerminalIO } from '../common/index.ts';
+import type {
+  DisplayInput,
+  DisplayOptions,
+  LiveDisplayInput,
+  ReplayDisplayInput,
+  RunDisplay,
+  TerminalIO,
+} from '../common/index.ts';
 
 import { InteractiveRunDisplay, PlainRunDisplay } from './modes/index.ts';
+
+interface OpenDisplay {
+  (input: LiveDisplayInput, onStop: () => void): Promise<RunDisplay>;
+  (input: ReplayDisplayInput): Promise<RunDisplay>;
+}
 
 interface RunDisplayProvider {
   open: (
     input: DisplayInput,
     options: DisplayOptions,
     io: TerminalIO,
-    onStop: () => void,
     signal: AbortSignal,
+    onStop?: () => void,
   ) => Promise<RunDisplay>;
 }
 
@@ -21,9 +33,8 @@ const providers: Record<Exclude<DisplayOptions['ui'], 'auto'>, RunDisplayProvide
 export function selectRunDisplay(
   options: DisplayOptions,
   io: TerminalIO,
-  onStop: () => void,
   signal: AbortSignal,
-): (input: DisplayInput) => Promise<RunDisplay> {
+): OpenDisplay {
   const capable =
     !!io.terminal?.stdinTTY && !!io.terminal.stdoutTTY && io.terminal.environment.TERM !== 'dumb';
   if (options.ui === 'interactive' && !capable)
@@ -35,5 +46,6 @@ export function selectRunDisplay(
   const mode = options.ui === 'auto' ? automaticMode : options.ui;
   const provider = providers[mode];
 
-  return (input) => provider.open(input, options, io, onStop, signal);
+  return (input: DisplayInput, onStop?: () => void) =>
+    provider.open(input, options, io, signal, onStop);
 }

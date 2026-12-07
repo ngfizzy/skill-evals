@@ -73,12 +73,14 @@ test('plain display returns a PlainRunDisplay with detached lifecycle callbacks'
   const open = selectRunDisplay(
     { ui: 'plain', color: 'never', progress: 'plain', fullInput: false },
     { out: (text) => out.push(text), err: (text) => err.push(text) },
-    () => {},
     new AbortController().signal,
   );
   const initialCheckpoint = withSummary(reportFixture());
   const checkpoint = withSummary({ ...initialCheckpoint, results: [result] });
-  const display = await open({ initialCheckpoint, entries: [result], path: 'report.json' });
+  const display = await open(
+    { kind: 'live', initialCheckpoint, entries: [result], path: 'report.json' },
+    () => {},
+  );
   assert.ok(display instanceof PlainRunDisplay);
 
   const { phase, caseSaved, finish, dispose } = display;

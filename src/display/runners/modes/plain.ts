@@ -46,15 +46,15 @@ export class PlainRunDisplay implements RunDisplay {
   }
 
   static async open(
-    { initialCheckpoint, path, replay }: DisplayInput,
+    input: DisplayInput,
     options: DisplayOptions,
     io: TerminalIO,
   ): Promise<PlainRunDisplay> {
     const display = new PlainRunDisplay(io, options);
-    display.start(initialCheckpoint, path);
+    display.start(input.kind === 'live' ? input.initialCheckpoint : input.report, input.path);
 
-    if (replay)
-      for (const result of initialCheckpoint.results) display.caseSaved(result, initialCheckpoint);
+    if (input.kind === 'replay')
+      for (const result of input.report.results) display.caseSaved(result, input.report);
 
     return display;
   }

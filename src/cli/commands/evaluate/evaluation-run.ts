@@ -2,6 +2,7 @@ import {
   selectRunDisplay,
   withRunDisplay,
   type DisplayOptions,
+  type LiveDisplayInput,
   type TerminalIO,
 } from '../../../display/index.ts';
 import {
@@ -49,19 +50,22 @@ export class EvaluationRun {
   }
 
   private selectDisplay({ options, io, abort }: EvaluationDisplayOptions) {
-    const openDisplay = selectRunDisplay(options, io, abort, this.signal);
+    const openDisplay = selectRunDisplay(options, io, this.signal);
 
-    return (prepared: PreparedRun, evaluation: InitializedEvaluation) =>
-      withRunDisplay(
-        () =>
-          openDisplay({
-            initialCheckpoint: evaluation.initialCheckpoint,
-            entries: prepared.selected,
-            path: evaluation.reportPath,
-            bundles: new Map(prepared.cases.map(({ entry, bundle }) => [entry.key, bundle])),
-          }),
+    return (prepared: PreparedRun, evaluation: InitializedEvaluation) => {
+      const input: LiveDisplayInput = {
+        kind: 'live',
+        path: evaluation.reportPath,
+        initialCheckpoint: evaluation.initialCheckpoint,
+        entries: prepared.selected,
+        bundles: new Map(prepared.cases.map(({ entry, bundle }) => [entry.key, bundle])),
+      };
+
+      return withRunDisplay(
+        () => openDisplay(input, abort),
         io,
         (callbacks) => evaluation.run(callbacks),
       );
+    };
   }
 }

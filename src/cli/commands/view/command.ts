@@ -17,18 +17,18 @@ export class ViewCommand implements Runnable {
   }
 
   async run(): Promise<number> {
-    const { options, io } = this;
+    const { reportPath, display } = this.options;
     const signal = this.signal ?? new AbortController().signal;
 
-    const { path } = options;
-    const openDisplay = selectRunDisplay(options, io, () => {}, signal);
-    const report = await readReport(path);
+    const openDisplay = selectRunDisplay(display, this.io, signal);
+    const report = await readReport(reportPath);
 
     await withRunDisplay(
-      () => openDisplay({ initialCheckpoint: report, entries: report.results, path, replay: true }),
-      io,
+      () => openDisplay({ kind: 'replay', path: reportPath, report }),
+      this.io,
       () => report,
     );
+
     return signal.aborted ? 2 : 0;
   }
 }

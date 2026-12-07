@@ -279,8 +279,8 @@ for (const stage of ['root', 'render'] as const) {
             finished: false,
           },
           { color: 'never', progress: 'none' },
-          () => {},
           controller.signal,
+          () => {},
           {
             createRenderer: async () => setup.renderer,
             createRoot: () => {
@@ -334,10 +334,10 @@ test('App routes a screen layout failure to session cleanup', async (t) => {
           throw failure;
         },
       },
+      signal,
       () => {
         stops++;
       },
-      signal,
       { createRenderer: async () => setup.renderer, createRoot },
     ),
   );

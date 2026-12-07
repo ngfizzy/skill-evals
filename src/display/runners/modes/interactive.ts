@@ -21,22 +21,30 @@ export class InteractiveRunDisplay implements RunDisplay {
   ) {}
 
   static async open(
-    { initialCheckpoint, entries, path, bundles, replay = false }: DisplayInput,
+    input: DisplayInput,
     options: DisplayOptions,
     io: TerminalIO,
-    onStop: () => void,
     signal: AbortSignal,
+    onStop?: () => void,
   ): Promise<InteractiveRunDisplay> {
     const { createInteractive } = await import('../../modes/interactive/index.ts');
-    const snapshot: ViewSnapshot = {
-      report: initialCheckpoint,
-      entries,
-      path,
-      finished: replay,
-      ...(bundles ? { bundles } : {}),
-    };
+    const replay = input.kind === 'replay';
+    const snapshot: ViewSnapshot = replay
+      ? {
+          report: input.report,
+          entries: input.report.results,
+          path: input.path,
+          finished: true,
+        }
+      : {
+          report: input.initialCheckpoint,
+          entries: input.entries,
+          path: input.path,
+          finished: false,
+          ...(input.bundles ? { bundles: input.bundles } : {}),
+        };
 
-    const session = await createInteractive(snapshot, options, onStop, signal);
+    const session = await createInteractive(snapshot, options, signal, onStop);
     return new InteractiveRunDisplay(snapshot, session, { io, options, replay });
   }
 

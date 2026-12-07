@@ -195,6 +195,20 @@ test('View rejects flags outside its own definitions before validating display v
   }
 });
 
+test('View checks interactive terminal capabilities before opening the report', async (t) => {
+  const reportPath = join(await temporary(t), 'missing.json');
+  const errors: string[] = [];
+  const dispatcher = new CliDispatcher({
+    out: assert.fail,
+    err: (text) => errors.push(text),
+  });
+
+  assert.equal(await dispatcher.execute(['--view', reportPath, '--ui', 'interactive']), 2);
+  assert.deepEqual(errors, [
+    'Skill eval error: Interactive UI requires TTY stdin/stdout and TERM other than dumb; use --ui plain',
+  ]);
+});
+
 test('Help accepts its aliases and rejects flags from other commands', async () => {
   const output: string[] = [];
   const errors: string[] = [];

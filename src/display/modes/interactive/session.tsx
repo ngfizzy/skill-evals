@@ -18,8 +18,8 @@ interface InteractiveRuntime {
 export async function createInteractive(
   snapshot: ViewSnapshot,
   options: AppProps['options'],
-  onStop: () => void,
   signal: AbortSignal,
+  onStop?: () => void,
   runtime: InteractiveRuntime = { createRenderer: createCliRenderer, createRoot },
 ): Promise<InteractiveSession> {
   const renderer = await runtime.createRenderer({
@@ -46,7 +46,7 @@ export async function createInteractive(
     });
 
     const exit = (): void => {
-      if (!finished) onStop();
+      if (!finished) onStop?.();
       resolveExit();
     };
     const fail = (error: unknown): void => {

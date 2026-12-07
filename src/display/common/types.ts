@@ -16,10 +16,18 @@ export interface DisplayOptions {
   fullInput: boolean;
 }
 
-export interface DisplayInput {
+export interface LiveDisplayInput {
+  kind: 'live';
+  path: string;
   initialCheckpoint: ReportCheckpoint;
   entries: readonly Readonly<EvaluationCase>[];
-  path: string;
   bundles?: ReadonlyMap<string, string>;
-  replay?: boolean;
 }
+
+export interface ReplayDisplayInput {
+  kind: 'replay';
+  path: string;
+  report: ReportCheckpoint;
+}
+
+export type DisplayInput = LiveDisplayInput | ReplayDisplayInput;

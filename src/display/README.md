@@ -91,23 +91,24 @@ case entries, current phase, and completion state for the React view.
 The [CLI dispatcher](../cli/dispatch.ts) constructs a command and executes it through the shared
 `Runnable` contract. The evaluate and view commands open displays.
 
-The CLI supplies parsed display options and `TerminalIO`. The selector returns an opener that takes
-a checkpoint, the case entries, the report path and optional skill bundles. Interactive mode
-requires TTY stdin and stdout and a `TERM` value other than `dumb`. `auto` chooses interactive when
-those conditions hold and plain mode otherwise. Explicit `interactive` fails early when the terminal
-lacks those capabilities. [Selector](runners/selector.ts) · [CLI terminal I/O](../cli/console-io.ts)
+The CLI supplies parsed display options, `TerminalIO` and an abort signal. The selector returns an
+opener for live evaluation or saved-report replay. Interactive mode requires TTY stdin and stdout
+and a `TERM` value other than `dumb`. `auto` chooses interactive when those conditions hold and
+plain mode otherwise. Explicit `interactive` fails early when the terminal lacks those capabilities.
+[Selector](runners/selector.ts) · [CLI terminal I/O](../cli/console-io.ts)
 
 - **Live evaluation.** `EvaluationRun` prepares cases, then selects a display if configured.
   Evaluation setup runs preflight and writes the initial report checkpoint. With a display, the run
-  opens it with that checkpoint and passes `onPhase` and `onCaseSaved` into the initialized
-  evaluation. The runner writes each result checkpoint before notifying the display and returns the
+  opens it with the checkpoint, case entries, report path and skill bundles. The stop callback is
+  passed separately. The shared lifecycle supplies `onPhase` and `onCaseSaved` to the evaluation
+  run. The runner writes each result checkpoint before notifying the display and returns the
   persisted final checkpoint. A run without a display still writes its report.
   [Evaluation run](../cli/commands/evaluate/evaluation-run.ts) ·
   [Evaluation setup](../evaluation/initialization/initializer.ts) ·
   [Checkpoint writes](../evaluation/batch-runner.ts)
-- **Saved report.** The CLI validates the report and opens the same display with `replay: true`.
-  Plain mode prints the saved cases. Interactive mode starts with a finished snapshot. Replay reads
-  the saved report and runs offline. [View command](../cli/commands/view/command.ts) ·
+- **Saved report.** The CLI validates the report and passes the checkpoint and its path as replay
+  input. Both display modes get their cases from the report. Interactive mode starts with a finished
+  snapshot. Replay runs offline. [View command](../cli/commands/view/command.ts) ·
   [Report inspection](../evaluation/report/inspection.ts)
 
 ## State and terminal ownership
