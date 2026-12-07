@@ -131,6 +131,14 @@ test('rewrites and redirects are rejected and failed multi-root resolution clean
   await skill(repo.work);
   repo.publish();
 
+  const invalid = await collect(
+    probe(server, [`git+${server.url()}`, `git+${server.url()}#short`]),
+  );
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.err, /Git revision must be a full branch ref/);
+  assert.equal(server.requests.length, 0);
+  await server.assertClean();
+
   const redirect = await collect(probe(server, [`git+${server.url('redirect')}`]));
   assert.equal(redirect.code, 2);
   assert.match(redirect.err, /Git fetch failed/);
@@ -298,7 +306,7 @@ function probe(
       '--no-env-file',
       '-e',
       `
-      import { parseRootInput, resolveRoots } from ${JSON.stringify(sources)};
+      import { RootResolver } from ${JSON.stringify(sources)};
       const controller = new AbortController();
       process.on('SIGINT', () => controller.abort());
       if (${accelerateFetchTimeout}) {
@@ -306,7 +314,7 @@ function probe(
         globalThis.setTimeout = (fn, ms, ...args) => schedule(fn, ms === 60_000 ? 1200 : ms, ...args);
       }
       try {
-        const resolved = await resolveRoots(process.argv.slice(1).map(parseRootInput), controller.signal);
+        const resolved = await RootResolver.open(process.argv.slice(1), controller.signal);
         try {
           const [{commit}] = resolved.gitSources;
           if (${wait}) {

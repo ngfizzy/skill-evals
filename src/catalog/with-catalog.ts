@@ -1,5 +1,5 @@
 import { Catalog } from './catalog.ts';
-import { parseRootInput, resolveRoots, type GitSource } from './sources/index.ts';
+import { RootResolver, type GitSource } from './sources/index.ts';
 import type { CatalogInput } from './types.ts';
 
 export async function withCatalog<T>(
@@ -7,7 +7,7 @@ export async function withCatalog<T>(
   signal: AbortSignal,
   useCatalog: (catalog: Catalog, gitSources: readonly GitSource[]) => T | Promise<T>,
 ): Promise<T> {
-  const sources = await resolveRoots(roots.map(parseRootInput), signal);
+  const sources = await RootResolver.open(roots, signal);
   let value: T;
 
   try {
