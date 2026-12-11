@@ -6,6 +6,7 @@ import type {
   DisplayInput,
   DisplayOptions,
   DisplayRunner,
+  DisplayWork,
   TerminalIO,
 } from '../../common/index.ts';
 import { writeCaseResult } from '../../modes/plain/index.ts';
@@ -16,6 +17,7 @@ import {
   writeRunSummary,
   writeStatusLine,
 } from '../../common/terminal/index.ts';
+import { DisplayLifetimeManager } from '../display-lifetime-manager.ts';
 
 export class PlainDisplayRunner implements DisplayRunner {
   private readonly started = Date.now();
@@ -36,6 +38,7 @@ export class PlainDisplayRunner implements DisplayRunner {
   constructor(
     private readonly io: TerminalIO,
     options: Pick<DisplayOptions, 'color' | 'progress' | 'width'> & { fullInput?: boolean },
+    private readonly lifetime: DisplayLifetimeManager,
   ) {
     this.fullInput = options.fullInput ?? false;
     const capabilities = io.terminal;
@@ -55,13 +58,17 @@ export class PlainDisplayRunner implements DisplayRunner {
     options: DisplayOptions,
     io: TerminalIO,
   ): Promise<PlainDisplayRunner> {
-    const runner = new PlainDisplayRunner(io, options);
+    const runner = new PlainDisplayRunner(io, options, new DisplayLifetimeManager(io));
     runner.start(input.kind === 'live' ? input.initialCheckpoint : input.report, input.path);
 
     if (input.kind === 'replay')
       for (const result of input.report.results) runner.caseSaved(result, input.report);
 
     return runner;
+  }
+
+  run(work: DisplayWork): Promise<ReportCheckpoint> {
+    return this.lifetime.run(this, work);
   }
 
   start(report: ReportCheckpoint, path: string): void {

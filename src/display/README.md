@@ -24,9 +24,10 @@ flowchart TD
     EvalRun --> Evaluation
     ViewCommand -->|saved report replay| Report
     Facade -->|via runners/index.ts| Selector["runners/selector.ts"]
-    Facade -->|via runners/index.ts| Lifecycle["runners/with-run-display.ts"]
     Selector -->|via modes/index.ts| PlainRunner["Plain runner"]
     Selector -->|via modes/index.ts| InteractiveRunner["Interactive runner"]
+    PlainRunner --> Lifecycle["runners/display-lifetime-manager.ts"]
+    InteractiveRunner --> Lifecycle
     PlainRunner --> Plain["modes/plain"]
     InteractiveRunner -.->|open loads on demand| Interactive["modes/interactive"]
     subgraph Common[" "]
@@ -44,7 +45,7 @@ flowchart TD
 
 | Module                                                 | Responsibility                                                                                                                                                                             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`index.ts`](index.ts)                                 | Entry point for the CLI. Exposes display selection, scoped display execution and the shared `DisplayRunner` and terminal I/O contracts.                                                    |
+| [`index.ts`](index.ts)                                 | Entry point for the CLI. Exposes display selection and the shared `DisplayRunner` and terminal I/O contracts.                                                                              |
 | [`common/types.ts`](common/types.ts)                   | Shared display options, opening input, and run lifecycle contracts.                                                                                                                        |
 | [`runners/`](runners/index.ts)                         | Selects a display once and runs it for the duration of the workflow. The typed provider table requires an opener for every concrete display mode.                                          |
 | [`modes/plain/`](modes/plain/index.ts)                 | Formats case sections into wrapped terminal lines and writes them to stdout.                                                                                                               |
@@ -124,11 +125,12 @@ to the signal passed to evaluation. [Plain runner](runners/modes/plain.ts) ·
 Plain mode clears progress before printing a result and stops its timer at finish or disposal. At
 live completion, interactive mode publishes the final snapshot. It waits for the session to exit,
 then unmounts React and destroys the renderer before printing the summary. Both use the same summary
-writer. The CLI calls `withRunDisplay()` for both live evaluation and replay. If the work or finish
-fails, it attempts to dispose the opened display and reports any disposal error. The session
-releases its renderer if initialization fails after the renderer was created.
+writer. The CLI calls `runner.run()` for both live evaluation and replay. Both runners delegate to
+`DisplayLifetimeManager`. It finishes the runner with the returned report. If the work or finish
+fails, it attempts disposal, reports any disposal error, and rethrows the original failure. The
+interactive session releases its renderer if initialization fails after renderer creation.
 [Interactive session](modes/interactive/session.tsx) ·
-[Display lifecycle](runners/with-run-display.ts)
+[Display lifecycle](runners/display-lifetime-manager.ts)
 
 The two modes apply their own visibility rules to shared case sections. Interactive mode starts
 skill content, the exact prompt and any raw judgment collapsed. Plain mode replaces the loaded skill

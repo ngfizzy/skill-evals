@@ -6,6 +6,7 @@ import type {
   DisplayInput,
   DisplayOptions,
   DisplayRunner,
+  DisplayWork,
   TerminalIO,
 } from '../../common/index.ts';
 import {
@@ -15,6 +16,7 @@ import {
   writeStatusLine,
 } from '../../common/terminal/index.ts';
 import type { InteractiveSession, ViewSnapshot } from '../../modes/interactive/index.ts';
+import { DisplayLifetimeManager } from '../display-lifetime-manager.ts';
 
 export class InteractiveDisplayRunner implements DisplayRunner {
   private disposed = false;
@@ -23,6 +25,7 @@ export class InteractiveDisplayRunner implements DisplayRunner {
     private snapshot: ViewSnapshot,
     private readonly session: InteractiveSession,
     private readonly output: { io: TerminalIO; options: DisplayOptions; replay: boolean },
+    private readonly lifetime: DisplayLifetimeManager,
   ) {}
 
   static async open(
@@ -50,7 +53,16 @@ export class InteractiveDisplayRunner implements DisplayRunner {
         };
 
     const session = await createInteractive(snapshot, options, signal, onStop);
-    return new InteractiveDisplayRunner(snapshot, session, { io, options, replay });
+    return new InteractiveDisplayRunner(
+      snapshot,
+      session,
+      { io, options, replay },
+      new DisplayLifetimeManager(io),
+    );
+  }
+
+  run(work: DisplayWork): Promise<ReportCheckpoint> {
+    return this.lifetime.run(this, work);
   }
 
   phase = (entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void => {

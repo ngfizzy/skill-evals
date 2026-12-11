@@ -1,6 +1,5 @@
 import {
   displaySelector,
-  withRunDisplay,
   type DisplayOptions,
   type LiveDisplayInput,
   type TerminalIO,
@@ -52,7 +51,7 @@ export class EvaluationRun {
   private prepareDisplay({ options, io, abort }: EvaluationDisplayOptions) {
     const display = displaySelector.select(options.ui, io.terminal);
 
-    return (prepared: PreparedRun, evaluation: InitializedEvaluation) => {
+    return async (prepared: PreparedRun, evaluation: InitializedEvaluation) => {
       const input: LiveDisplayInput = {
         kind: 'live',
         path: evaluation.reportPath,
@@ -61,11 +60,8 @@ export class EvaluationRun {
         bundles: new Map(prepared.cases.map(({ entry, bundle }) => [entry.key, bundle])),
       };
 
-      return withRunDisplay(
-        () => display.open(input, options, io, this.signal, abort),
-        io,
-        (callbacks) => evaluation.run(callbacks),
-      );
+      const runner = await display.open(input, options, io, this.signal, abort);
+      return runner.run((callbacks) => evaluation.run(callbacks));
     };
   }
 }

@@ -14,4 +14,5 @@ export type {
   LiveDisplayInput,
   ReplayDisplayInput,
   DisplayRunner,
+  DisplayWork,
 } from './types.ts';

@@ -8,6 +8,7 @@ import { act } from 'react';
 import { createRoot } from '@opentui/react';
 
 import { App } from '../src/display/modes/interactive/app.tsx';
+import { DisplayLifetimeManager } from '../src/display/runners/display-lifetime-manager.ts';
 import { InteractiveDisplayRunner } from '../src/display/runners/modes/interactive.ts';
 import { createInteractive, type ViewSnapshot } from '../src/display/modes/interactive/index.ts';
 import { withSummary } from '../src/evaluation/report/index.ts';
@@ -97,6 +98,7 @@ test('interactive display lifecycle callbacks work when detached', async () => {
       options: { ui: 'interactive', color: 'auto', progress: 'auto', fullInput: false },
       replay: false,
     },
+    new DisplayLifetimeManager({ err: assert.fail }),
   );
 
   phase(result, 'candidate');

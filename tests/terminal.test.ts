@@ -8,6 +8,7 @@ import {
   type TerminalIO,
 } from '../src/display/index.ts';
 import { formatCaseResult } from '../src/display/modes/plain/format.ts';
+import { DisplayLifetimeManager } from '../src/display/runners/display-lifetime-manager.ts';
 import { PlainDisplayRunner } from '../src/display/runners/modes/plain.ts';
 import type { CaseResult, EvaluationCase } from '../src/evaluation/index.ts';
 import { withSummary } from '../src/evaluation/report/index.ts';
@@ -61,7 +62,11 @@ function capture(
       ...overrides,
     },
   };
-  const runner = new PlainDisplayRunner(io, { color: 'auto', progress: 'auto', ...options });
+  const runner = new PlainDisplayRunner(
+    io,
+    { color: 'auto', progress: 'auto', ...options },
+    new DisplayLifetimeManager(io),
+  );
   const initial = withSummary(reportFixture(2));
   const report = withSummary({ ...initial, results: [result] });
   return { runner, out, err, status, initial, report };

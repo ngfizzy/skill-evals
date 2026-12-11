@@ -1,4 +1,4 @@
-export { displaySelector, withRunDisplay } from './runners/index.ts';
+export { displaySelector } from './runners/index.ts';
 export type {
   DisplayOptions,
   LiveDisplayInput,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { withRunDisplay, type DisplayRunner } from '../src/display/index.ts';
+import { DisplayLifetimeManager } from '../src/display/runners/display-lifetime-manager.ts';
 import { withSummary } from '../src/evaluation/report/index.ts';
 
 import { reportFixture } from './helpers/fixture.ts';
@@ -12,10 +12,11 @@ for (const stage of ['run', 'finish'] as const) {
     const primaryError = new Error(`${stage} failed`);
     const calls: string[] = [];
     const errors: string[] = [];
-    const runner: DisplayRunner = {
+    const lifetime = new DisplayLifetimeManager({ err: (text) => errors.push(text) });
+    const runner = {
       phase() {},
       caseSaved() {},
-      async finish(checkpoint) {
+      async finish(checkpoint: typeof report) {
         assert.equal(checkpoint, report);
         calls.push('finish');
         throw primaryError;
@@ -27,25 +28,15 @@ for (const stage of ['run', 'finish'] as const) {
     };
 
     await assert.rejects(
-      withRunDisplay(
-        async () => {
-          calls.push('open');
-          return runner;
-        },
-        { err: (text) => errors.push(text) },
-        async () => {
-          calls.push('run');
-          if (stage === 'run') throw primaryError;
-          return report;
-        },
-      ),
+      lifetime.run(runner, async () => {
+        calls.push('run');
+        if (stage === 'run') throw primaryError;
+        return report;
+      }),
       (error: unknown) => error === primaryError,
     );
 
-    assert.deepEqual(
-      calls,
-      stage === 'run' ? ['open', 'run', 'dispose'] : ['open', 'run', 'finish', 'dispose'],
-    );
+    assert.deepEqual(calls, stage === 'run' ? ['run', 'dispose'] : ['run', 'finish', 'dispose']);
     assert.deepEqual(errors, ['Terminal cleanup error: renderer failed']);
   });
 }

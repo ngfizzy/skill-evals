@@ -1,4 +1,4 @@
-import { displaySelector, withRunDisplay, type DisplayOptions } from '../../../display/index.ts';
+import { displaySelector, type DisplayOptions } from '../../../display/index.ts';
 import { readReport } from '../../../evaluation/report/index.ts';
 
 import {
@@ -43,11 +43,13 @@ export class ViewCommand implements Command<ViewOptions> {
     const display = displaySelector.select(options.ui, io.terminal);
     const report = await readReport(reportPath);
 
-    await withRunDisplay(
-      () => display.open({ kind: 'replay', path: reportPath, report }, options, io, signal),
+    const runner = await display.open(
+      { kind: 'replay', path: reportPath, report },
+      options,
       io,
-      () => report,
+      signal,
     );
+    await runner.run(() => report);
 
     return signal.aborted ? 2 : 0;
   }

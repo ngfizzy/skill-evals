@@ -5,7 +5,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { CliDispatcher } from '../src/cli/dispatch.ts';
-import { withRunDisplay, type DisplayOptions, type TerminalIO } from '../src/display/index.ts';
+import type { DisplayOptions, TerminalIO } from '../src/display/index.ts';
+import { DisplayLifetimeManager } from '../src/display/runners/display-lifetime-manager.ts';
 import { PlainDisplayRunner } from '../src/display/runners/modes/index.ts';
 import { resultSections } from '../src/display/common/case-content/index.ts';
 import type { Assertion, CaseResult, Criterion } from '../src/evaluation/index.ts';
@@ -23,15 +24,9 @@ async function runWithPlainDisplay(
 ) {
   const evaluation = await initializeFixtureEvaluation(root, agent, output ? { output } : {});
   const options: DisplayOptions = { ui: 'plain', color: 'never', progress: 'none', fullInput };
-  return withRunDisplay(
-    async () => {
-      const runner = new PlainDisplayRunner(io, options);
-      runner.start(evaluation.initialCheckpoint, evaluation.reportPath);
-      return runner;
-    },
-    io,
-    (callbacks) => evaluation.run(callbacks),
-  );
+  const runner = new PlainDisplayRunner(io, options, new DisplayLifetimeManager(io));
+  runner.start(evaluation.initialCheckpoint, evaluation.reportPath);
+  return runner.run((callbacks) => evaluation.run(callbacks));
 }
 
 test('plain runs and saved inspection retain passing responses/reasons without dumping the skill; full input is opt-in', async (t) => {

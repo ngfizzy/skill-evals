@@ -127,7 +127,7 @@ const expected = [
   'src/display/runners/modes/interactive.ts',
   'src/display/runners/modes/plain.ts',
   'src/display/runners/selector.ts',
-  'src/display/runners/with-run-display.ts',
+  'src/display/runners/display-lifetime-manager.ts',
   'src/display/modes/interactive/view-model.ts',
   'src/display/modes/interactive/theme.ts',
 
