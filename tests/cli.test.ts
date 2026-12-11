@@ -14,6 +14,7 @@ import {
   ListCommand,
   ViewCommand,
 } from '../src/cli/commands/index.ts';
+import { ParseError } from '../src/cli/commands/common/index.ts';
 import { CliDispatcher } from '../src/cli/dispatch.ts';
 
 import {
@@ -272,9 +273,30 @@ test('CLI rejects unknown subcommands before selecting a command', () => {
   const factory = new CommandFactory({ out: assert.fail, err: assert.fail });
 
   for (const args of [['unknown'], ['unknown', '--model', 'fixture'], ['unknown', '--help']]) {
+    assert.throws(() => factory.withCommand(args, () => assert.fail('Selected a command')), {
+      name: 'ParseError',
+      message: "Unknown command 'unknown'",
+    });
+  }
+});
+
+test('CLI argument failures share ParseError', () => {
+  const factory = new CommandFactory({ out: assert.fail, err: assert.fail });
+
+  for (const [args, expected] of [
+    [['--unknown'], /Unknown option '--unknown'/],
+    [['--view', ''], /Option must not be empty/],
+    [['--list', '--limit', '0'], /limit must be a positive integer/],
+    [['--help', '-h'], /Pass either --help or -h on its own/],
+    [['auth', 'unknown'], /Usage: skill-evals auth/],
+  ] as const) {
     assert.throws(
-      () => factory.withCommand(args, () => assert.fail('Selected a command')),
-      /Unknown command 'unknown'/,
+      () => factory.withCommand(args, (command) => command.parseInput()),
+      (error) => {
+        assert.ok(error instanceof ParseError);
+        assert.match(error.message, expected);
+        return true;
+      },
     );
   }
 });

@@ -7,3 +7,4 @@ export {
   displayFlagValues,
 } from './display.ts';
 export { readFlags, validateFlagValues } from './parse.ts';
+export { ParseError } from './parse-error.ts';

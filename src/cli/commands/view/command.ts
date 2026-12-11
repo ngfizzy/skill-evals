@@ -4,6 +4,7 @@ import { readReport } from '../../../evaluation/report/index.ts';
 import {
   buildDisplayOptions,
   displayFlagValues,
+  ParseError,
   readFlags,
   validateFlagValues,
   type Command,
@@ -27,7 +28,7 @@ export class ViewCommand implements Command<ViewOptions> {
     const flags = readFlags(this.args, viewFlags);
     const values = validateFlagValues(flags, displayFlagValues);
 
-    if (!flags.view) throw new Error('--view requires a report path');
+    if (!flags.view) throw new ParseError('--view requires a report path');
 
     return {
       reportPath: flags.view,

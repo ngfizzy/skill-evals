@@ -2,7 +2,7 @@ import { AUTH_OPERATIONS, type AuthOperation } from '../../../auth/contracts/typ
 import { AuthError, AuthService } from '../../../auth/index.ts';
 import type { TerminalIO } from '../../../display/index.ts';
 
-import type { Command, CommandContext } from '../common/index.ts';
+import { ParseError, type Command, type CommandContext } from '../common/index.ts';
 
 type AuthOptions = { mode: 'help' } | { mode: 'operation'; operation: AuthOperation };
 
@@ -26,7 +26,7 @@ export class AuthCommand implements Command<AuthOptions> {
 
     const operation = AUTH_OPERATIONS.find((candidate) => candidate === args[0]);
     if (args.length !== 1 || !operation)
-      throw new Error('Usage: skill-evals auth <login|status|logout>');
+      throw new ParseError('Usage: skill-evals auth <login|status|logout>');
 
     return { mode: 'operation', operation };
   }

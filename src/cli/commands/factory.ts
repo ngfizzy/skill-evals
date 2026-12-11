@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import type { TerminalIO } from '../../display/index.ts';
 
 import { AuthCommand } from './auth/index.ts';
-import type { Command, CommandContext } from './common/index.ts';
+import { ParseError, type Command, type CommandContext } from './common/index.ts';
 import { EvaluationCommand } from './evaluate/index.ts';
 import { HelpCommand, helpFlags } from './help/index.ts';
 import { ListCommand } from './list/index.ts';
@@ -30,7 +30,7 @@ export class CommandFactory {
 
     const first = tokens[0];
     if (first?.kind === 'positional' && first.index === 0) {
-      throw new Error(`Unknown command '${first.value}'`);
+      throw new ParseError(`Unknown command '${first.value}'`);
     }
 
     // The command parser validates values and reports malformed arguments.

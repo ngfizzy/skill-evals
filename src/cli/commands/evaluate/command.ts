@@ -4,6 +4,7 @@ import type { EvaluationRequest } from '../../../evaluation/index.ts';
 import {
   buildCatalogOptions,
   buildDisplayOptions,
+  ParseError,
   readFlags,
   validateFlagValues,
   type Command,
@@ -29,7 +30,7 @@ export class EvaluationCommand implements Command<EvaluationOptions> {
     const values = validateFlagValues(flags, evaluationFlagValues);
 
     const { model } = flags;
-    if (!model) throw new Error('Live runs require --model MODEL');
+    if (!model) throw new ParseError('Live runs require --model MODEL');
 
     const { adapter, timeout, context, effort, 'judge-effort': judgeEffort } = values;
     const { catalog, selection } = buildCatalogOptions(flags);
