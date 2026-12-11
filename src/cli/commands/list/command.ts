@@ -1,26 +1,34 @@
 import { withCatalog } from '../../../catalog/index.ts';
-import type { TerminalIO } from '../../../display/index.ts';
 import { singleLine } from '../../../lib/common/index.ts';
 
-import type { CommandContext, Runnable } from '../common/index.ts';
+import {
+  buildCatalogOptions,
+  readFlags,
+  validateFlagValues,
+  type CatalogOptions,
+  type Command,
+  type CommandContext,
+} from '../common/index.ts';
 
-import { parseListOptions, type ListOptions } from './parser.ts';
+import { listFlags, listFlagValues } from './flags.ts';
 
-export class ListCommand implements Runnable {
-  private constructor(
-    private readonly options: ListOptions,
-    private readonly io: TerminalIO,
-    private readonly signal?: AbortSignal,
+export class ListCommand implements Command<CatalogOptions> {
+  constructor(
+    private readonly args: readonly string[],
+    private readonly context: CommandContext,
   ) {}
 
-  static fromInput(args: readonly string[], { io, signal }: CommandContext): ListCommand {
-    return new ListCommand(parseListOptions(args), io, signal);
+  parseInput(): CatalogOptions {
+    const flags = readFlags(this.args, listFlags);
+    validateFlagValues(flags, listFlagValues);
+
+    return buildCatalogOptions(flags);
   }
 
-  async run(): Promise<number> {
-    const { options, io } = this;
- 
-   const signal = this.signal ?? new AbortController().signal;
+  async run(options: CatalogOptions): Promise<number> {
+    const { io } = this.context;
+    const signal = this.context.signal ?? new AbortController().signal;
+
     const selected = await withCatalog(options.catalog, signal, (catalog) =>
       catalog.select(options.selection),
     );

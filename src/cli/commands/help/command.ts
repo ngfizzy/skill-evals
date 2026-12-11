@@ -1,20 +1,26 @@
-import type { TerminalIO } from '../../../display/index.ts';
 import { AUDITED_CODEX_VERSION } from '../../../lib/adaptors/codex/version.ts';
 
-import type { CommandContext, Runnable } from '../common/index.ts';
+import { readFlags, type Command, type CommandContext } from '../common/index.ts';
 
-import { validateHelpFlags } from './parser.ts';
+import { helpFlags } from './flags.ts';
 
-export class HelpCommand implements Runnable {
-  private constructor(private readonly io: TerminalIO) {}
+export class HelpCommand implements Command<void> {
+  constructor(
+    private readonly args: readonly string[],
+    private readonly context: CommandContext,
+  ) {}
 
-  static fromInput(args: readonly string[], { io }: CommandContext): HelpCommand {
-    validateHelpFlags(args);
-    return new HelpCommand(io);
+  parseInput(): void {
+    const { args } = this;
+    readFlags(args, helpFlags);
+
+    if (args.length !== 1 || (args[0] !== '--help' && args[0] !== '-h')) {
+      throw new Error('Pass either --help or -h on its own');
+    }
   }
 
   run(): number {
-    this.io.out(HELP);
+    this.context.io.out(HELP);
     return 0;
   }
 }

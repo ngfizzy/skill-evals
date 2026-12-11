@@ -1,23 +1,60 @@
-import type { TerminalIO } from '../../../display/index.ts';
+import type { DisplayOptions } from '../../../display/index.ts';
+import type { EvaluationRequest } from '../../../evaluation/index.ts';
 
-import type { CommandContext, Runnable } from '../common/index.ts';
+import {
+  buildCatalogOptions,
+  buildDisplayOptions,
+  readFlags,
+  validateFlagValues,
+  type Command,
+  type CommandContext,
+} from '../common/index.ts';
 
+import type { EvaluationAgentConfig } from './agent-factory.ts';
 import { EvaluationRun } from './evaluation-run.ts';
-import { parseEvaluationOptions, type EvaluationOptions } from './parser.ts';
+import { evaluationFlags, evaluationFlagValues } from './flags.ts';
 
-export class EvaluationCommand implements Runnable {
-  private constructor(
-    private readonly options: EvaluationOptions,
-    private readonly io: TerminalIO,
-    private readonly signal?: AbortSignal,
+interface EvaluationOptions extends EvaluationRequest, DisplayOptions {
+  agent: EvaluationAgentConfig;
+}
+
+export class EvaluationCommand implements Command<EvaluationOptions> {
+  constructor(
+    private readonly args: readonly string[],
+    private readonly context: CommandContext,
   ) {}
 
-  static fromInput(args: readonly string[], { io, signal }: CommandContext): EvaluationCommand {
-    return new EvaluationCommand(parseEvaluationOptions(args), io, signal);
+  parseInput(): EvaluationOptions {
+    const flags = readFlags(this.args, evaluationFlags);
+    const values = validateFlagValues(flags, evaluationFlagValues);
+
+    const { model } = flags;
+    if (!model) throw new Error('Live runs require --model MODEL');
+
+    const { adapter, timeout, context, effort, 'judge-effort': judgeEffort } = values;
+    const { catalog, selection } = buildCatalogOptions(flags);
+
+    return {
+      catalog,
+      selection: { ...selection, limit: values.limit },
+      ...buildDisplayOptions(values, flags['full-input']),
+      model,
+      agent: {
+        provider: 'codex',
+        transport: adapter,
+        ...(flags.codex ? { executable: flags.codex } : {}),
+      },
+      timeout,
+      context,
+      effort,
+      judgeEffort,
+      ...(flags['judge-model'] ? { judgeModel: flags['judge-model'] } : {}),
+      ...(flags.output ? { output: flags.output } : {}),
+    };
   }
 
-  async run(): Promise<number> {
-    const { options, io, signal } = this;
+  async run(options: EvaluationOptions): Promise<number> {
+    const { io, signal } = this.context;
 
     const {
       agent: agentConfig,

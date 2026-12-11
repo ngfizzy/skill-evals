@@ -1,5 +1,5 @@
 export { buildCatalogOptions, catalogFlags, type CatalogOptions } from './catalog.ts';
-export type { CommandContext, CommandProvider, Runnable } from './contracts.ts';
+export type { Command, CommandContext } from './contracts.ts';
 export {
   buildDisplayOptions,
   displayFlags,

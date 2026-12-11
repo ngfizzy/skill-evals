@@ -124,10 +124,14 @@ test('EvaluationRun writes and returns a report without a display', async (t) =>
   const output = join(root, 'report.json');
   const args = ['--root', root, '--codex', executable, '--model', 'fixture', '--output', output];
   const script = `
+    import assert from 'node:assert/strict';
+    import { EvaluationCommand } from './src/cli/commands/evaluate/command.ts';
     import { EvaluationRun } from './src/cli/commands/evaluate/evaluation-run.ts';
-    import { parseEvaluationOptions } from './src/cli/commands/evaluate/parser.ts';
 
-    const { agent, ...request } = parseEvaluationOptions(${JSON.stringify(args)});
+    const command = new EvaluationCommand(${JSON.stringify(args)}, {
+      io: { out: assert.fail, err: assert.fail },
+    });
+    const { agent, ...request } = command.parseInput();
     const report = await new EvaluationRun(request, agent, new AbortController().signal).run();
     console.log(JSON.stringify(report));
   `;
@@ -243,26 +247,46 @@ test('Help accepts its aliases and rejects flags from other commands', async () 
 
 test('CLI routing recognizes selector tokens without treating flag values as selectors', () => {
   const factory = new CommandFactory({ out: assert.fail, err: assert.fail });
+  const select = (args: readonly string[]) =>
+    factory.withCommand<unknown>(args, (command) => command);
+  const parse = (args: readonly string[]) =>
+    factory.withCommand<unknown>(args, (command) => command.parseInput());
 
   for (const model of ['--help', '--view', '--list', '-h']) {
-    assert.ok(factory.create([`--model=${model}`]) instanceof EvaluationCommand);
+    assert.ok(select([`--model=${model}`]) instanceof EvaluationCommand);
   }
 
-  assert.ok(factory.create(['-h']) instanceof HelpCommand);
-  assert.ok(factory.create(['--view=-h']) instanceof ViewCommand);
-  assert.ok(factory.create(['--root=--view', '--list']) instanceof ListCommand);
-  assert.throws(() => factory.create(['--view=report.json', '-hh']), /Unknown option '--view'/);
-  assert.throws(() => factory.create(['--view', '--help']), /Unknown option '--view'/);
-  assert.throws(() => factory.create(['--', '--help']), /Unexpected argument/);
+  assert.ok(select(['-h']) instanceof HelpCommand);
+  assert.ok(select(['--root=--view', '--list']) instanceof ListCommand);
+
+  const view = select(['--view=-h']);
+  assert.ok(view instanceof ViewCommand);
+  assert.equal(view.parseInput().reportPath, '-h');
+
+  assert.throws(() => parse(['--view=report.json', '-hh']), /Unknown option '--view'/);
+  assert.throws(() => parse(['--view', '--help']), /Unknown option '--view'/);
+  assert.throws(() => parse(['--', '--help']), /Unexpected argument/);
 });
 
-test('List parses catalog flags and limit without CLI compatibility', () => {
+test('CLI rejects unknown subcommands before selecting a command', () => {
+  const factory = new CommandFactory({ out: assert.fail, err: assert.fail });
+
+  for (const args of [['unknown'], ['unknown', '--model', 'fixture'], ['unknown', '--help']]) {
+    assert.throws(
+      () => factory.withCommand(args, () => assert.fail('Selected a command')),
+      /Unknown command 'unknown'/,
+    );
+  }
+});
+
+test('List parses catalog flags and validates limit', () => {
   const io = { out: assert.fail, err: assert.fail };
   const args = ['--list', '--root', './examples/basic', '--limit', '1'];
 
-  assert.ok(ListCommand.fromInput(args, { io }) instanceof ListCommand);
+  const options = new ListCommand(args, { io }).parseInput();
+  assert.deepEqual(options.catalog.roots, ['./examples/basic']);
   assert.throws(
-    () => ListCommand.fromInput([...args, '--adapter', 'sdk'], { io }),
+    () => new ListCommand([...args, '--adapter', 'sdk'], { io }).parseInput(),
     /Unknown option.*--adapter/,
   );
 });

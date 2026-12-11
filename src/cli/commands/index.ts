@@ -3,5 +3,5 @@ export { EvaluationCommand } from './evaluate/index.ts';
 export { CommandFactory } from './factory.ts';
 export { HelpCommand } from './help/index.ts';
 export { ListCommand } from './list/index.ts';
-export type { Runnable } from './common/index.ts';
+export type { Command } from './common/index.ts';
 export { ViewCommand } from './view/index.ts';

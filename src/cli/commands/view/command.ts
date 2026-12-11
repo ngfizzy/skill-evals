@@ -1,31 +1,50 @@
-import { selectRunDisplay, withRunDisplay, type TerminalIO } from '../../../display/index.ts';
+import { selectRunDisplay, withRunDisplay, type DisplayOptions } from '../../../display/index.ts';
 import { readReport } from '../../../evaluation/report/index.ts';
 
-import type { CommandContext, Runnable } from '../common/index.ts';
+import {
+  buildDisplayOptions,
+  displayFlagValues,
+  readFlags,
+  validateFlagValues,
+  type Command,
+  type CommandContext,
+} from '../common/index.ts';
 
-import { parseViewOptions, type ViewOptions } from './parser.ts';
+import { viewFlags } from './flags.ts';
 
-export class ViewCommand implements Runnable {
-  private constructor(
-    private readonly options: ViewOptions,
-    private readonly io: TerminalIO,
-    private readonly signal?: AbortSignal,
+interface ViewOptions {
+  reportPath: string;
+  display: DisplayOptions;
+}
+
+export class ViewCommand implements Command<ViewOptions> {
+  constructor(
+    private readonly args: readonly string[],
+    private readonly context: CommandContext,
   ) {}
 
-  static fromInput(args: readonly string[], { io, signal }: CommandContext): ViewCommand {
-    return new ViewCommand(parseViewOptions(args), io, signal);
+  parseInput(): ViewOptions {
+    const flags = readFlags(this.args, viewFlags);
+    const values = validateFlagValues(flags, displayFlagValues);
+
+    if (!flags.view) throw new Error('--view requires a report path');
+
+    return {
+      reportPath: flags.view,
+      display: buildDisplayOptions(values, flags['full-input']),
+    };
   }
 
-  async run(): Promise<number> {
-    const { reportPath, display } = this.options;
-    const signal = this.signal ?? new AbortController().signal;
+  async run({ reportPath, display }: ViewOptions): Promise<number> {
+    const { io } = this.context;
+    const signal = this.context.signal ?? new AbortController().signal;
 
-    const openDisplay = selectRunDisplay(display, this.io, signal);
+    const openDisplay = selectRunDisplay(display, io, signal);
     const report = await readReport(reportPath);
 
     await withRunDisplay(
       () => openDisplay({ kind: 'replay', path: reportPath, report }),
-      this.io,
+      io,
       () => report,
     );
 

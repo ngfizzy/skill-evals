@@ -88,8 +88,8 @@ case entries, current phase, and completion state for the React view.
 
 ## Opening a display
 
-The [CLI dispatcher](../cli/dispatch.ts) constructs a command and executes it through the shared
-`Runnable` contract. The evaluate and view commands open displays.
+The [CLI dispatcher](../cli/dispatch.ts) constructs a command and passes the result of its
+`parseInput()` to `run(input)`. The evaluate and view commands open displays.
 
 The CLI supplies parsed display options, `TerminalIO` and an abort signal. The selector returns an
 opener for live evaluation or saved-report replay. Interactive mode requires TTY stdin and stdout

@@ -36,9 +36,6 @@ const expected = [
   ...['auth', 'evaluate', 'help', 'list', 'view'].flatMap((name) =>
     ['command', 'index'].map((file) => `src/cli/commands/${name}/${file}.ts`),
   ),
-  ...['auth', 'evaluate', 'help', 'list', 'view'].map(
-    (name) => `src/cli/commands/${name}/parser.ts`,
-  ),
   ...['catalog', 'contracts', 'display', 'index', 'limits', 'parse'].map(
     (name) => `src/cli/commands/common/${name}.ts`,
   ),

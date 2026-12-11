@@ -12,8 +12,14 @@ export class CliDispatcher {
 
   async execute(args: string[], signal?: AbortSignal): Promise<number> {
     try {
-      const command = this.commandFactory.create(args, signal);
-      return await command.run();
+      return await this.commandFactory.withCommand(
+        args,
+        (command) => {
+          const input = command.parseInput();
+          return command.run(input);
+        },
+        signal,
+      );
     } catch (error) {
       this.io.err(`Skill eval error: ${singleLine(message(error))}`);
       return 2;
