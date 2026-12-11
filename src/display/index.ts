@@ -1,4 +1,4 @@
-export { selectRunDisplay, withRunDisplay } from './runners/index.ts';
+export { selectDisplay, withRunDisplay } from './runners/index.ts';
 export type {
   DisplayOptions,
   LiveDisplayInput,

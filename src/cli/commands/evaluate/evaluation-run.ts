@@ -1,5 +1,5 @@
 import {
-  selectRunDisplay,
+  selectDisplay,
   withRunDisplay,
   type DisplayOptions,
   type LiveDisplayInput,
@@ -36,7 +36,7 @@ export class EvaluationRun {
 
   async run(): Promise<ReportCheckpoint> {
     const prepared = await EvaluationRunPreparer.prepare(this.request, this.signal);
-    const runWithDisplay = this.display ? this.selectDisplay(this.display) : undefined;
+    const runWithDisplay = this.display ? this.prepareDisplay(this.display) : undefined;
     const evaluation = await this.initialize(prepared);
 
     return runWithDisplay
@@ -49,8 +49,8 @@ export class EvaluationRun {
     return EvaluationInitializer.init(this.request, prepared, agent, this.signal);
   }
 
-  private selectDisplay({ options, io, abort }: EvaluationDisplayOptions) {
-    const openDisplay = selectRunDisplay(options, io, this.signal);
+  private prepareDisplay({ options, io, abort }: EvaluationDisplayOptions) {
+    const openDisplay = selectDisplay(options, io, this.signal);
 
     return (prepared: PreparedRun, evaluation: InitializedEvaluation) => {
       const input: LiveDisplayInput = {

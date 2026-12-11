@@ -30,7 +30,7 @@ const providers: Record<Exclude<DisplayOptions['ui'], 'auto'>, RunDisplayProvide
 };
 
 /** Validate the mode before agent work, and open the display once a report is ready. */
-export function selectRunDisplay(
+export function selectDisplay(
   options: DisplayOptions,
   io: TerminalIO,
   signal: AbortSignal,

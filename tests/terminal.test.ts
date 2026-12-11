@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  selectRunDisplay,
+  selectDisplay,
   type DisplayOptions,
   type TerminalCapabilities,
   type TerminalIO,
@@ -70,7 +70,7 @@ function capture(
 test('plain display returns a PlainRunDisplay with detached lifecycle callbacks', async () => {
   const out: string[] = [];
   const err: string[] = [];
-  const open = selectRunDisplay(
+  const open = selectDisplay(
     { ui: 'plain', color: 'never', progress: 'plain', fullInput: false },
     { out: (text) => out.push(text), err: (text) => err.push(text) },
     new AbortController().signal,
