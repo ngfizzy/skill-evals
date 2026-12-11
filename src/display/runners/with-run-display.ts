@@ -1,30 +1,30 @@
 import { message, singleLine } from '../../lib/common/index.ts';
 import type { ReportCheckpoint } from '../../evaluation/report/index.ts';
 
-import type { RunDisplay, TerminalIO } from '../common/index.ts';
+import type { DisplayRunner, TerminalIO } from '../common/index.ts';
 
-interface RunDisplayCallbacks {
-  onPhase: RunDisplay['phase'];
-  onCaseSaved: RunDisplay['caseSaved'];
+interface DisplayRunnerCallbacks {
+  onPhase: DisplayRunner['phase'];
+  onCaseSaved: DisplayRunner['caseSaved'];
 }
 
 export async function withRunDisplay(
-  open: () => Promise<RunDisplay>,
+  open: () => Promise<DisplayRunner>,
   io: Pick<TerminalIO, 'err'>,
-  run: (callbacks: RunDisplayCallbacks) => ReportCheckpoint | Promise<ReportCheckpoint>,
+  run: (callbacks: DisplayRunnerCallbacks) => ReportCheckpoint | Promise<ReportCheckpoint>,
 ): Promise<ReportCheckpoint> {
-  const display = await open();
+  const runner = await open();
 
   try {
     const report = await run({
-      onPhase: display.phase.bind(display),
-      onCaseSaved: display.caseSaved.bind(display),
+      onPhase: runner.phase.bind(runner),
+      onCaseSaved: runner.caseSaved.bind(runner),
     });
-    await display.finish(report);
+    await runner.finish(report);
     return report;
   } catch (error) {
     try {
-      await display.dispose();
+      await runner.dispose();
     } catch (cleanupError) {
       io.err(`Terminal cleanup error: ${singleLine(message(cleanupError))}`);
     }

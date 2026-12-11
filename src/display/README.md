@@ -7,7 +7,7 @@ reads them, and the display presents the checkpoints it receives.
 ## Import direction
 
 Arrows show runtime dependencies. Solid lines show static imports or re-exports. The dashed line
-shows the dynamic import in `InteractiveRunDisplay.open()`.
+shows the dynamic import in `InteractiveDisplayRunner.open()`.
 
 ```mermaid
 flowchart TD
@@ -44,7 +44,7 @@ flowchart TD
 
 | Module                                                 | Responsibility                                                                                                                                                                             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`index.ts`](index.ts)                                 | Entry point for the CLI. Exposes display selection, scoped display execution and the shared `RunDisplay` and terminal I/O contracts.                                                       |
+| [`index.ts`](index.ts)                                 | Entry point for the CLI. Exposes display selection, scoped display execution and the shared `DisplayRunner` and terminal I/O contracts.                                                    |
 | [`common/types.ts`](common/types.ts)                   | Shared display options, opening input, and run lifecycle contracts.                                                                                                                        |
 | [`runners/`](runners/index.ts)                         | Selects a display once and runs it for the duration of the workflow. The typed provider table requires an opener for every concrete display mode.                                          |
 | [`modes/plain/`](modes/plain/index.ts)                 | Formats case sections into wrapped terminal lines and writes them to stdout.                                                                                                               |
@@ -91,11 +91,12 @@ case entries, current phase, and completion state for the React view.
 The [CLI dispatcher](../cli/dispatch.ts) constructs a command and passes the result of its
 `parseInput()` to `run(input)`. The evaluate and view commands open displays.
 
-The CLI supplies parsed display options, `TerminalIO` and an abort signal. The selector returns an
-opener for live evaluation or saved-report replay. Interactive mode requires TTY stdin and stdout
-and a `TERM` value other than `dumb`. `auto` chooses interactive when those conditions hold and
-plain mode otherwise. Explicit `interactive` fails early when the terminal lacks those capabilities.
-[Selector](runners/selector.ts) · [CLI terminal I/O](../cli/console-io.ts)
+The CLI selects a display provider using the requested mode and terminal capabilities. Interactive
+mode requires TTY stdin and stdout and a `TERM` value other than `dumb`. `auto` chooses interactive
+when those conditions hold and plain mode otherwise. Explicit `interactive` fails early when the
+terminal lacks those capabilities. The provider's `open()` receives the live or replay input,
+display options, `TerminalIO`, and an abort signal. [Selector](runners/selector.ts) ·
+[CLI terminal I/O](../cli/console-io.ts)
 
 - **Live evaluation.** `EvaluationRun` prepares cases, then selects a display if configured.
   Evaluation setup runs preflight and writes the initial report checkpoint. With a display, the run

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { CliDispatcher } from '../src/cli/dispatch.ts';
 import { withRunDisplay, type DisplayOptions, type TerminalIO } from '../src/display/index.ts';
-import { PlainRunDisplay } from '../src/display/runners/modes/index.ts';
+import { PlainDisplayRunner } from '../src/display/runners/modes/index.ts';
 import { resultSections } from '../src/display/common/case-content/index.ts';
 import type { Assertion, CaseResult, Criterion } from '../src/evaluation/index.ts';
 import { candidatePrompt } from '../src/evaluation/operator/prompt.ts';
@@ -25,9 +25,9 @@ async function runWithPlainDisplay(
   const options: DisplayOptions = { ui: 'plain', color: 'never', progress: 'none', fullInput };
   return withRunDisplay(
     async () => {
-      const display = new PlainRunDisplay(io, options);
-      display.start(evaluation.initialCheckpoint, evaluation.reportPath);
-      return display;
+      const runner = new PlainDisplayRunner(io, options);
+      runner.start(evaluation.initialCheckpoint, evaluation.reportPath);
+      return runner;
     },
     io,
     (callbacks) => evaluation.run(callbacks),

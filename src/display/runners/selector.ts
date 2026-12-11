@@ -1,51 +1,49 @@
 import type {
-  DisplayInput,
   DisplayOptions,
   LiveDisplayInput,
   ReplayDisplayInput,
-  RunDisplay,
+  DisplayRunner,
+  TerminalCapabilities,
   TerminalIO,
 } from '../common/index.ts';
 
-import { InteractiveRunDisplay, PlainRunDisplay } from './modes/index.ts';
+import { InteractiveDisplayRunner, PlainDisplayRunner } from './modes/index.ts';
 
-interface OpenDisplay {
-  (input: LiveDisplayInput, onStop: () => void): Promise<RunDisplay>;
-  (input: ReplayDisplayInput): Promise<RunDisplay>;
-}
-
-interface RunDisplayProvider {
-  open: (
-    input: DisplayInput,
+interface DisplayProvider {
+  open(
+    input: LiveDisplayInput,
     options: DisplayOptions,
     io: TerminalIO,
     signal: AbortSignal,
-    onStop?: () => void,
-  ) => Promise<RunDisplay>;
+    onStop: () => void,
+  ): Promise<DisplayRunner>;
+  open(
+    input: ReplayDisplayInput,
+    options: DisplayOptions,
+    io: TerminalIO,
+    signal: AbortSignal,
+  ): Promise<DisplayRunner>;
 }
 
-const providers: Record<Exclude<DisplayOptions['ui'], 'auto'>, RunDisplayProvider> = {
-  interactive: InteractiveRunDisplay,
-  plain: PlainRunDisplay,
-};
+type DisplayProviders = Readonly<Record<Exclude<DisplayOptions['ui'], 'auto'>, DisplayProvider>>;
 
-/** Validate the mode before agent work, and open the display once a report is ready. */
-export function selectDisplay(
-  options: DisplayOptions,
-  io: TerminalIO,
-  signal: AbortSignal,
-): OpenDisplay {
-  const capable =
-    !!io.terminal?.stdinTTY && !!io.terminal.stdoutTTY && io.terminal.environment.TERM !== 'dumb';
-  if (options.ui === 'interactive' && !capable)
-    throw new Error(
-      'Interactive UI requires TTY stdin/stdout and TERM other than dumb; use --ui plain',
-    );
+class DisplaySelector {
+  constructor(private readonly providers: DisplayProviders) {}
 
-  const automaticMode = capable ? 'interactive' : 'plain';
-  const mode = options.ui === 'auto' ? automaticMode : options.ui;
-  const provider = providers[mode];
+  select(ui: DisplayOptions['ui'], terminal?: TerminalCapabilities): DisplayProvider {
+    const capable =
+      !!terminal?.stdinTTY && !!terminal.stdoutTTY && terminal.environment.TERM !== 'dumb';
+    if (ui === 'interactive' && !capable)
+      throw new Error(
+        'Interactive UI requires TTY stdin/stdout and TERM other than dumb; use --ui plain',
+      );
 
-  return (input: DisplayInput, onStop?: () => void) =>
-    provider.open(input, options, io, signal, onStop);
+    const automaticMode = capable ? 'interactive' : 'plain';
+    return this.providers[ui === 'auto' ? automaticMode : ui];
+  }
 }
+
+export const displaySelector = new DisplaySelector({
+  interactive: InteractiveDisplayRunner,
+  plain: PlainDisplayRunner,
+});

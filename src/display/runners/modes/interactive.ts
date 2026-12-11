@@ -2,7 +2,12 @@ import type { CaseResult, EvaluationCase, EvaluationPhase } from '../../../evalu
 import { singleLine } from '../../../lib/common/index.ts';
 import type { ReportCheckpoint } from '../../../evaluation/report/index.ts';
 
-import type { DisplayInput, DisplayOptions, RunDisplay, TerminalIO } from '../../common/index.ts';
+import type {
+  DisplayInput,
+  DisplayOptions,
+  DisplayRunner,
+  TerminalIO,
+} from '../../common/index.ts';
 import {
   colorEnabled,
   usesLiveProgress,
@@ -11,7 +16,7 @@ import {
 } from '../../common/terminal/index.ts';
 import type { InteractiveSession, ViewSnapshot } from '../../modes/interactive/index.ts';
 
-export class InteractiveRunDisplay implements RunDisplay {
+export class InteractiveDisplayRunner implements DisplayRunner {
   private disposed = false;
 
   constructor(
@@ -26,7 +31,7 @@ export class InteractiveRunDisplay implements RunDisplay {
     io: TerminalIO,
     signal: AbortSignal,
     onStop?: () => void,
-  ): Promise<InteractiveRunDisplay> {
+  ): Promise<InteractiveDisplayRunner> {
     const { createInteractive } = await import('../../modes/interactive/index.ts');
     const replay = input.kind === 'replay';
     const snapshot: ViewSnapshot = replay
@@ -45,7 +50,7 @@ export class InteractiveRunDisplay implements RunDisplay {
         };
 
     const session = await createInteractive(snapshot, options, signal, onStop);
-    return new InteractiveRunDisplay(snapshot, session, { io, options, replay });
+    return new InteractiveDisplayRunner(snapshot, session, { io, options, replay });
   }
 
   phase = (entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void => {

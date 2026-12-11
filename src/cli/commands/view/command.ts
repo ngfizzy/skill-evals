@@ -1,4 +1,4 @@
-import { selectDisplay, withRunDisplay, type DisplayOptions } from '../../../display/index.ts';
+import { displaySelector, withRunDisplay, type DisplayOptions } from '../../../display/index.ts';
 import { readReport } from '../../../evaluation/report/index.ts';
 
 import {
@@ -36,15 +36,15 @@ export class ViewCommand implements Command<ViewOptions> {
     };
   }
 
-  async run({ reportPath, display }: ViewOptions): Promise<number> {
+  async run({ reportPath, display: options }: ViewOptions): Promise<number> {
     const { io } = this.context;
     const signal = this.context.signal ?? new AbortController().signal;
 
-    const openDisplay = selectDisplay(display, io, signal);
+    const display = displaySelector.select(options.ui, io.terminal);
     const report = await readReport(reportPath);
 
     await withRunDisplay(
-      () => openDisplay({ kind: 'replay', path: reportPath, report }),
+      () => display.open({ kind: 'replay', path: reportPath, report }, options, io, signal),
       io,
       () => report,
     );

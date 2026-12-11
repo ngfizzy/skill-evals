@@ -2,7 +2,12 @@ import type { CaseResult, EvaluationCase, EvaluationPhase } from '../../../evalu
 import { millisecondsToSeconds, singleLine } from '../../../lib/common/index.ts';
 import type { ReportCheckpoint } from '../../../evaluation/report/index.ts';
 
-import type { DisplayInput, DisplayOptions, RunDisplay, TerminalIO } from '../../common/index.ts';
+import type {
+  DisplayInput,
+  DisplayOptions,
+  DisplayRunner,
+  TerminalIO,
+} from '../../common/index.ts';
 import { writeCaseResult } from '../../modes/plain/index.ts';
 import {
   colorEnabled,
@@ -12,7 +17,7 @@ import {
   writeStatusLine,
 } from '../../common/terminal/index.ts';
 
-export class PlainRunDisplay implements RunDisplay {
+export class PlainDisplayRunner implements DisplayRunner {
   private readonly started = Date.now();
   private readonly outColor: boolean;
   private readonly errColor: boolean;
@@ -49,14 +54,14 @@ export class PlainRunDisplay implements RunDisplay {
     input: DisplayInput,
     options: DisplayOptions,
     io: TerminalIO,
-  ): Promise<PlainRunDisplay> {
-    const display = new PlainRunDisplay(io, options);
-    display.start(input.kind === 'live' ? input.initialCheckpoint : input.report, input.path);
+  ): Promise<PlainDisplayRunner> {
+    const runner = new PlainDisplayRunner(io, options);
+    runner.start(input.kind === 'live' ? input.initialCheckpoint : input.report, input.path);
 
     if (input.kind === 'replay')
-      for (const result of input.report.results) display.caseSaved(result, input.report);
+      for (const result of input.report.results) runner.caseSaved(result, input.report);
 
-    return display;
+    return runner;
   }
 
   start(report: ReportCheckpoint, path: string): void {

@@ -1,5 +1,5 @@
 import {
-  selectDisplay,
+  displaySelector,
   withRunDisplay,
   type DisplayOptions,
   type LiveDisplayInput,
@@ -50,7 +50,7 @@ export class EvaluationRun {
   }
 
   private prepareDisplay({ options, io, abort }: EvaluationDisplayOptions) {
-    const openDisplay = selectDisplay(options, io, this.signal);
+    const display = displaySelector.select(options.ui, io.terminal);
 
     return (prepared: PreparedRun, evaluation: InitializedEvaluation) => {
       const input: LiveDisplayInput = {
@@ -62,7 +62,7 @@ export class EvaluationRun {
       };
 
       return withRunDisplay(
-        () => openDisplay(input, abort),
+        () => display.open(input, options, io, this.signal, abort),
         io,
         (callbacks) => evaluation.run(callbacks),
       );

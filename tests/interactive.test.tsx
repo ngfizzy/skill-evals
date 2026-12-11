@@ -8,7 +8,7 @@ import { act } from 'react';
 import { createRoot } from '@opentui/react';
 
 import { App } from '../src/display/modes/interactive/app.tsx';
-import { InteractiveRunDisplay } from '../src/display/runners/modes/interactive.ts';
+import { InteractiveDisplayRunner } from '../src/display/runners/modes/interactive.ts';
 import { createInteractive, type ViewSnapshot } from '../src/display/modes/interactive/index.ts';
 import { withSummary } from '../src/evaluation/report/index.ts';
 import { sha256 } from '../src/lib/common/sha256.ts';
@@ -62,7 +62,7 @@ test('interactive display lifecycle callbacks work when detached', async () => {
   const updates: ViewSnapshot[] = [];
   const lifecycle: string[] = [];
   const lines: string[] = [];
-  const { phase, caseSaved, finish, dispose } = new InteractiveRunDisplay(
+  const { phase, caseSaved, finish, dispose } = new InteractiveDisplayRunner(
     snapshot,
     {
       update(next) {

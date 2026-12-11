@@ -1,2 +1,2 @@
-export { InteractiveRunDisplay } from './interactive.ts';
-export { PlainRunDisplay } from './plain.ts';
+export { InteractiveDisplayRunner } from './interactive.ts';
+export { PlainDisplayRunner } from './plain.ts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { withRunDisplay, type RunDisplay } from '../src/display/index.ts';
+import { withRunDisplay, type DisplayRunner } from '../src/display/index.ts';
 import { withSummary } from '../src/evaluation/report/index.ts';
 
 import { reportFixture } from './helpers/fixture.ts';
@@ -12,7 +12,7 @@ for (const stage of ['run', 'finish'] as const) {
     const primaryError = new Error(`${stage} failed`);
     const calls: string[] = [];
     const errors: string[] = [];
-    const display: RunDisplay = {
+    const runner: DisplayRunner = {
       phase() {},
       caseSaved() {},
       async finish(checkpoint) {
@@ -30,7 +30,7 @@ for (const stage of ['run', 'finish'] as const) {
       withRunDisplay(
         async () => {
           calls.push('open');
-          return display;
+          return runner;
         },
         { err: (text) => errors.push(text) },
         async () => {

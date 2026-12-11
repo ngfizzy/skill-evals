@@ -1,7 +1,7 @@
 import type { CaseResult, EvaluationCase, EvaluationPhase } from '../../evaluation/index.ts';
 import type { ReportCheckpoint } from '../../evaluation/report/index.ts';
 
-export interface RunDisplay {
+export interface DisplayRunner {
   phase(entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void;
   caseSaved(result: Readonly<CaseResult>, checkpoint: ReportCheckpoint): void;
   finish(finalCheckpoint: ReportCheckpoint): void | Promise<void>;
