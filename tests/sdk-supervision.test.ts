@@ -115,6 +115,17 @@ interface NativeCall {
   child: number;
 }
 
+// Check access before launching a process tree that the test must supervise.
+let inspectionReady: Promise<void> | undefined;
+
+async function verifyProcessInspection(): Promise<void> {
+  const rows = await processTable();
+  assert.ok(
+    rows.some(({ pid }) => pid === process.pid),
+    'SDK tests require process inspection',
+  );
+}
+
 for (const interruption of [
   'cancel',
   'parent',
@@ -128,6 +139,8 @@ for (const interruption of [
     `SDK ${interruption}: stop native descendants and verify credential custody`,
     { timeout: testTimeout },
     async (t) => {
+      await (inspectionReady ??= verifyProcessInspection());
+
       const root = await temporary(t);
       const doc = jsonCase();
       doc.evals.push({ ...doc.evals[0], id: 'pending' });
