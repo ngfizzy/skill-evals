@@ -228,6 +228,20 @@ appropriate for that provider.
 
 ## Development
 
+Use `bun run test:fast` while editing commands, catalogs, grading, reporting or plain display. It
+runs in-process tests with synthetic data. Add `--watch` to rerun on edits. For one file, use a
+direct path so Bun only selects that file.
+
+```sh
+bun run test:fast
+bun run test:fast --watch
+bun --no-env-file test ./tests/commands.test.ts
+bun --no-env-file test ./tests/interactive.test.tsx -t 'selection'
+```
+
+Run the full suite before handoff. It also checks native rendering, real subprocesses,
+authentication, Git transport, executable startup and the library import boundary.
+
 Run `bun run format` to apply the repository's 100-column Prettier settings, or
 `bun run format:check` to check the formatting.
 

@@ -130,7 +130,9 @@ test('color styles only owned labels; full payload, response and evidence surviv
   assert.ok(ownLabels.includes('\n    Reason: raw text\n    Evidence: raw text\n'));
 });
 
-test('TTY progress tracks actual operator/grader phases, clears around permanent output and stops its timer', async () => {
+test('TTY progress tracks actual operator/grader phases, clears around permanent output and stops its timer', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+
   const c = capture();
   const earlier = { ...result, key: 'caution/earlier' };
   const initial = withSummary({ ...c.initial, selected_cases: 3, results: [earlier] });
@@ -138,6 +140,10 @@ test('TTY progress tracks actual operator/grader phases, clears around permanent
   c.runner.start(initial, 'report.json');
   c.runner.phase(result, 'candidate');
   assert.match(strip(c.status.at(-1)!), /1\/3 complete · case 2\/3/);
+  const initialWrites = c.status.length;
+  t.mock.timers.tick(1000);
+  assert.ok(c.status.length > initialWrites);
+
   c.runner.phase(result, 'judge');
   assert.ok(c.status.some((text) => text.includes('operator running')));
   assert.ok(c.status.some((text) => text.includes('grader running')));
@@ -147,7 +153,7 @@ test('TTY progress tracks actual operator/grader phases, clears around permanent
   assert.match(strip(c.status.at(-1)!), /2\/3 complete · case 3\/3/);
   c.runner.finish(saved);
   const writes = c.status.length;
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  t.mock.timers.tick(1000);
   assert.equal(c.status.length, writes);
   assert.equal(c.err.length, 0);
   assert.ok(c.out.join('\n').includes(result.response!));

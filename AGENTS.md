@@ -32,6 +32,10 @@ evaluation components in `ui/components/semantic/`, and screen assembly and loca
 `hooks/` directory and context objects in `contexts/`. Components import the hooks and context they
 use. When a component chooses between distinct views, return a named component for each branch.
 
+During edits, run `bun run test:fast` for the in-process suites or target one file with
+`bun --no-env-file test ./tests/commands.test.ts`. The `test` script includes the whole tests
+directory, so appending a file to it still selects the full suite.
+
 Run `bun run check`, `bun run test`, `bun run pack:check`, `bun run install:check` and markdownlint
 on touched Markdown before handoff. Live tests are explicit and bounded. Any source change requires
 the workspace's fresh-context review gate. Public release, npm publish, repository visibility, merge
