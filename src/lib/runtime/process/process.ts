@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { finished } from 'node:stream/promises';
 
-import { supervisorCommand } from './supervisor.ts';
+import { supervisorCommand } from './supervisor-command.ts';
 import { ProcessTeardownError, type ProcessOptions, type SupervisedOutcome } from './types.ts';
 
 export { ProcessTeardownError } from './types.ts';

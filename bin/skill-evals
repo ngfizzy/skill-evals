@@ -14,4 +14,4 @@ while [ -L "$entry" ]; do
 done
 
 package_bin=$(CDPATH='' cd -P "${entry%/*}" && pwd) || exit 2
-exec bun --no-env-file --no-install "$package_bin/../src/main.ts" "$@"
+exec bun --no-env-file --no-install "$package_bin/../dist/main.js" "$@"

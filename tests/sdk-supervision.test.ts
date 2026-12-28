@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import type { Writable } from 'node:stream';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -21,7 +21,11 @@ import {
 } from './helpers/evaluation-auth.ts';
 import { jsonCase, skill, temporary } from './helpers/fixture.ts';
 
-const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/main.ts');
+const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/entrypoints/main.ts');
+function processScript(name: string): string {
+  return join(dirname(cli), name + extname(cli));
+}
+
 const slowStartup = process.platform === 'linux' && process.arch === 'x64';
 const readinessMs = slowStartup ? 20_000 : 4_000;
 const testTimeout = slowStartup ? 50_000 : 20_000;
@@ -40,7 +44,7 @@ test('cleanup notice transfers ownership only after matching the complete wire m
 });
 
 test('native gate exits without execution if registration acknowledgment is absent or invalid', async () => {
-  const gate = resolve('src/lib/adaptors/codex/native-gate.ts');
+  const gate = processScript('native-gate');
   for (const acknowledgment of [Buffer.alloc(0), Buffer.of(0)]) {
     const child = spawn(process.execPath, ['--no-env-file', gate, '/bin/echo', 'launched'], {
       stdio: ['ignore', 'pipe', 'pipe', 'ignore', 'pipe'],
@@ -60,7 +64,7 @@ test('native gate exits without execution if registration acknowledgment is abse
 });
 
 test('gate death before an acknowledgment does not execute native Codex', async () => {
-  const gate = resolve('src/lib/adaptors/codex/native-gate.ts');
+  const gate = processScript('native-gate');
   const child = spawn(process.execPath, ['--no-env-file', gate, '/bin/echo', 'launched'], {
     stdio: ['ignore', 'pipe', 'pipe', 'ignore', 'pipe'],
   });
@@ -204,34 +208,32 @@ for (const interruption of [
       else if (interruption === 'launcher') {
         const native = start.find(({ pid }) => pid === call.pid)!;
         const gate = start.find(({ pid }) => pid === native.parent);
-        assert.ok(gate && gate.command.includes('src/lib/adaptors/codex/native-gate.ts'));
+        assert.ok(gate && gate.command.includes(processScript('native-gate')));
         const launcher = start.find(({ pid }) => pid === gate.parent);
-        assert.ok(launcher && launcher.command.includes('src/evaluation/runtime/launcher.ts'));
+        assert.ok(launcher && launcher.command.includes(processScript('evaluation-launcher')));
         process.kill(launcher.pid, 'SIGKILL');
       } else if (interruption === 'worker' || interruption === 'bridge') {
         const worker = start.find(
           ({ command }) =>
-            command.includes(`src/lib/adaptors/codex/sdk-worker.ts ${workspace}/bridge`) &&
-            !command.includes('src/lib/runtime/process/supervisor.ts'),
+            command.includes(`${processScript('sdk-worker')} ${workspace}/bridge`) &&
+            !command.includes(processScript('supervisor')),
         );
         assert.ok(worker, 'missing SDK worker');
         const bridge = start.find(
           ({ parent, command }) =>
-            parent === worker.pid && command.includes('src/lib/adaptors/codex/sdk-bridge.ts'),
+            parent === worker.pid && command.includes(processScript('sdk-bridge')),
         );
         assert.ok(bridge, 'missing SDK bridge');
 
         const supervisor = start.find(({ pid }) => pid === worker.parent);
-        assert.ok(
-          supervisor && supervisor.command.includes('src/lib/runtime/process/supervisor.ts'),
-        );
+        assert.ok(supervisor && supervisor.command.includes(processScript('supervisor')));
         assert.equal(worker.group, supervisor.pid);
         assert.equal(bridge.group, worker.group);
 
         const native = start.find(({ pid }) => pid === call.pid);
         const gate = start.find(({ pid }) => pid === native?.parent);
         const launcher = start.find(({ pid }) => pid === gate?.parent);
-        assert.ok(launcher && launcher.command.includes('src/evaluation/runtime/launcher.ts'));
+        assert.ok(launcher && launcher.command.includes(processScript('evaluation-launcher')));
         assert.equal(gate?.group, launcher.pid);
         assert.equal(native?.group, launcher.pid);
         assert.notEqual(native?.group, worker.group);

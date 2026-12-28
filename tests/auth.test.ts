@@ -641,7 +641,7 @@ describe('AuthService', () => {
       await AuthCleanup.begin(auth.store, workspace);
       await AuthCleanup.prepareGuardian(auth.store, workspace);
 
-      const script = fileURLToPath(new URL('../src/auth/runtime/guarded-auth.ts', import.meta.url));
+      const script = fileURLToPath(new URL('../src/entrypoints/guarded-auth.ts', import.meta.url));
       const child = childProcess.spawn(
         process.execPath,
         [

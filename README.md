@@ -47,13 +47,16 @@ From the checkout, either command shows help.
 
 ```sh
 bun run start --help
-bun --no-env-file --no-install src/main.ts --help
+bun --no-env-file --no-install src/entrypoints/main.ts --help
 ```
 
-Application code, tests and scripts are TypeScript; no generated JavaScript build is needed. Bun
-must also be installed wherever the packaged CLI runs. npm is used only for tarball
-packaging/installation checks. Run one synthetic case, choosing a model available to your Codex
-account:
+Development runs TypeScript directly. For distribution, `npm pack` runs the Bun build and verifies
+the tarball contents through `prepack`. Keep lifecycle scripts enabled when packing. Run
+`bun run build` to refresh `dist/` and try `bin/skill-evals` locally. The installed CLI still
+requires Bun. Keep the checkout unchanged while packaging. Use separate checkouts for different
+revisions.
+
+Run one synthetic case, choosing a model available to your Codex account:
 
 ```sh
 skill-evals --root ./examples/basic --case routing/behavior-1 \
@@ -275,8 +278,13 @@ protocol v3; this CLI uses v4 and additionally supplies the skill bundle to the 
 does not establish identical model inputs or behavioral parity across those protocols.
 
 OpenTUI is imported only when opening an interactive view. Help, listing and plain runs do not
-initialize the native renderer. The package includes the TSX source and TypeScript JSX
-configuration; OpenTUI selects a native runtime dependency for the installation platform.
+initialize the native renderer. Bun bundles the CLI, child processes and interactive view into
+JavaScript with shared chunks. npm installs external packages, including the native OpenTUI
+dependency for the installation platform.
+
+Bun builds every TypeScript file directly inside [src/entrypoints](src/entrypoints/README.md) and
+follows its imports. The package check compares the build outputs and reviewed static assets with
+npm's file list and scans them for private material.
 
 The package intentionally exposes a CLI only. An internal typed `Agent` interface separates provider
 execution from catalog, grading and reports; additional providers must implement and validate

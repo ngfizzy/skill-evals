@@ -14,9 +14,10 @@ application code, including type-only imports, on the application side. Pass app
 operations through library input contracts.
 
 Author application code, tests and maintenance scripts in TypeScript with explicit `.ts` or `.tsx`
-imports. Run directly with Bun; do not restore a generated JavaScript source tree. Keep Bun's
-automatic environment-file loading disabled. Use Prettier's 100-column target across the repository.
-Run `bun run format` to apply formatting and `bun run format:check` to verify it.
+imports. Run TypeScript directly in development. Bundle distribution entry points with Bun and keep
+generated `dist/` files out of version control. Keep Bun's automatic environment-file loading
+disabled. Use Prettier's 100-column target across the repository. Run `bun run format` to apply
+formatting and `bun run format:check` to verify it.
 
 Group imports by runtime built-ins, third-party packages, shared project modules, and local
 siblings. Use one blank line between groups. Inside functions, use blank lines between distinct

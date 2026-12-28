@@ -22,7 +22,7 @@ import {
   stagedLoginStore,
   type NativeAuthContext,
 } from './context.ts';
-import { GuardedAuth } from './guarded-auth.ts';
+import { GuardedAuth } from './guarded-auth-launch.ts';
 
 type EventSink = (event: AuthEvent) => void;
 

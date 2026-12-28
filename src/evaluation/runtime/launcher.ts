@@ -1,4 +1,4 @@
-import { mkdir, realpath } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { AuthCleanup } from '../../auth/credentials/cleanup.ts';
@@ -7,7 +7,6 @@ import { AuthStore } from '../../auth/credentials/store.ts';
 import { createAuthContext } from '../../auth/runtime/context.ts';
 import { ProcessGuardian, retryTeardown } from '../../lib/runtime/process/guardian.ts';
 
-import { codexTransport } from './codex-transport.ts';
 import {
   CLEANUP_NOTICE,
   EvalError,
@@ -20,7 +19,7 @@ import {
 } from './protocol.ts';
 import type { EvaluationTransport } from './transport.ts';
 
-class EvaluationLauncher {
+export class EvaluationLauncher {
   private readonly controller = new AbortController();
   private readonly guardian: ProcessGuardian;
   private cleanupReported = false;
@@ -136,10 +135,4 @@ class EvaluationLauncher {
     this.cleanupReported = true;
     process.stdout.write(CLEANUP_NOTICE);
   }
-}
-
-if (import.meta.main) {
-  // The parent creates this private short-path workspace before spawning.
-  const workspace = await realpath(process.cwd());
-  await new EvaluationLauncher(Number(process.argv[2]), workspace, codexTransport).run();
 }

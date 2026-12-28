@@ -1,9 +1,9 @@
 import { isAbsolute } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
 import { codexProbeArgs } from '../../lib/adaptors/codex/probe.ts';
+import { processEntry } from '../../lib/runtime/process/entry.ts';
 import { ProcessManager } from '../../lib/runtime/process/index.ts';
 
 const executable = z
@@ -21,10 +21,8 @@ const evaluationProcessCommand = z.discriminatedUnion('kind', [
 type EvaluationProcessCommand = z.infer<typeof evaluationProcessCommand>;
 
 const BUN = [process.execPath, '--no-env-file', '--no-install'] as const;
-const EVALUATION_LAUNCHER = fileURLToPath(new URL('./launcher.ts', import.meta.url));
-const SDK_WORKER = fileURLToPath(
-  new URL('../../lib/adaptors/codex/sdk-worker.ts', import.meta.url),
-);
+const EVALUATION_LAUNCHER = processEntry('evaluation-launcher');
+const SDK_WORKER = processEntry('sdk-worker');
 
 function evaluationArgv(command: EvaluationProcessCommand): [string, ...string[]] {
   const parsed = evaluationProcessCommand.safeParse(command);

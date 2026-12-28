@@ -1,11 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
 import { containedPath, readBounded } from '../../common/index.ts';
+import { processEntry } from '../../runtime/process/entry.ts';
 import {
   MAX_OUTPUT,
   MAX_TIMER_DELAY_MS,
@@ -15,7 +15,7 @@ import {
 import { CodexError } from './errors.ts';
 import { MAX_SDK_INPUT, MAX_SDK_RESULT, sdkResultSchema, type CodexTurn } from './sdk-protocol.ts';
 
-const BRIDGE = fileURLToPath(new URL('./sdk-bridge.ts', import.meta.url));
+const BRIDGE = processEntry('sdk-bridge');
 const bridgeRequestSchema = z.strictObject({ args: z.array(z.string()), prompt: z.string() });
 
 type NativeTurn = (schemaPath: string | undefined, signal: AbortSignal) => Promise<string>;

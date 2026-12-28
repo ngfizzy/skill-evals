@@ -1,13 +1,12 @@
-import { fileURLToPath } from 'node:url';
-
 import { z } from 'zod';
 
+import { processEntry } from '../../lib/runtime/process/entry.ts';
 import { ProcessManager } from '../../lib/runtime/process/index.ts';
 
 const authLauncherCommand = z.strictObject({ kind: z.literal('auth-launcher') });
 type AuthLauncherCommand = z.infer<typeof authLauncherCommand>;
 
-const AUTH_LAUNCHER = fileURLToPath(new URL('./launcher.ts', import.meta.url));
+const AUTH_LAUNCHER = processEntry('auth-launcher');
 
 function authLauncherArgv(command: AuthLauncherCommand): [string, ...string[]] {
   if (!authLauncherCommand.safeParse(command).success) throw new Error('Invalid process command');

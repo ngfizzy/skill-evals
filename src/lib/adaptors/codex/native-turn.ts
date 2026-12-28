@@ -1,13 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
-import { fileURLToPath } from 'node:url';
 
+import { processEntry } from '../../runtime/process/entry.ts';
 import { ProcessGuardian } from '../../runtime/process/guardian.ts';
 import { MAX_OUTPUT, MAX_TIMER_DELAY_MS } from '../../runtime/process/index.ts';
 
 import { CodexError } from './errors.ts';
 
-const GATE = fileURLToPath(new URL('./native-gate.ts', import.meta.url));
+const GATE = processEntry('native-gate');
 const DRAIN_MS = 1_000;
 const WATCHDOG_GRACE_MS = 1_000;
 

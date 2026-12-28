@@ -1,11 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 
+import { processEntry } from './entry.ts';
 import { GroupPlatform } from './group-platform.ts';
 import { ProcessTeardownError } from './types.ts';
 
-const ANCHOR_MS = 20_000;
+export const ANCHOR_MS = 20_000;
 const TEARDOWN_MS = 2_000;
 const POLL_MS = 10;
 
@@ -99,7 +99,7 @@ export class OwnedProcessGroup {
 
     const anchor = spawn(
       process.execPath,
-      ['--no-env-file', '--no-install', fileURLToPath(import.meta.url), '--anchor'],
+      ['--no-env-file', '--no-install', processEntry('anchor'), '--anchor'],
       { env, stdio: ['ignore', 'pipe', 'ignore'] },
     );
     const exited = observeExit(anchor);
@@ -160,11 +160,4 @@ async function within<T>(work: Promise<T>, ms: number, message: string): Promise
   } finally {
     clearTimeout(timer);
   }
-}
-
-if (import.meta.main && process.argv[2] === '--anchor') {
-  GroupPlatform.load().moveTo(0);
-
-  process.stdout.write('ready\n');
-  setTimeout(() => process.exit(0), ANCHOR_MS);
 }

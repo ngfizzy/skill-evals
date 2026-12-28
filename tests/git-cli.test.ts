@@ -14,7 +14,7 @@ import {
 import { jsonCase, skill, yamlCase } from './helpers/fixture.ts';
 import { gitServer } from './helpers/git-server.ts';
 
-const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/main.ts');
+const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/entrypoints/main.ts');
 
 test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000 }, async (t) => {
   const server = await gitServer(t);

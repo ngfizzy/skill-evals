@@ -21,7 +21,7 @@ import {
 } from './helpers/evaluation-auth.ts';
 import { temporary, skill, jsonCase, reportFixture } from './helpers/fixture.ts';
 
-const cli = resolve('src/main.ts');
+const cli = resolve('src/entrypoints/main.ts');
 
 async function setup(t: TestContext) {
   const root = await temporary(t);
@@ -82,7 +82,7 @@ test('only evaluation loads the Codex agent module', async (t) => {
   const run = (args: string[]) => {
     const result = spawnSync(
       process.execPath,
-      ['--no-env-file', join(source, 'main.ts'), ...args],
+      ['--no-env-file', join(source, 'entrypoints/main.ts'), ...args],
       {
         encoding: 'utf8',
         timeout: 10000,
@@ -157,7 +157,7 @@ test('Bun executable ignores local dotenv files and prints plain phase progress 
   delete env.FAKE_VERSION;
   delete env.FAKE_MODE;
   const execution = spawnSync(
-    resolve('bin/skill-evals'),
+    process.env.SKILL_EVALS_TEST_BIN ?? cli,
     [
       '--root',
       root,

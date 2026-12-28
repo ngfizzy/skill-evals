@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { jsonCase, skill, temporary, yamlCase } from './helpers/fixture.ts';
 
-const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/main.ts');
+const cli = resolve(process.env.SKILL_EVALS_TEST_ENTRY ?? 'src/entrypoints/main.ts');
 
 test('one local root lists direct, flat, and grouped skills and supports scoped loading', async (t) => {
   const root = await temporary(t);

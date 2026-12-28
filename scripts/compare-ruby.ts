@@ -53,7 +53,7 @@ try {
   };
   const rubyList = invoke('ruby', [rubyRunner, '--root', root, '--list', '--limit', '1']);
   const bunList = invoke(process.execPath, [
-    'src/main.ts',
+    'src/entrypoints/main.ts',
     '--root',
     root,
     '--list',
@@ -94,7 +94,12 @@ try {
       ];
       configureFakeCodex(fake, { FAKE_MODE: mode });
       const ruby = invoke('ruby', [rubyRunner, ...args, '--output', rubyOutput]);
-      const bun = invoke(process.execPath, ['src/main.ts', ...args, '--output', bunOutput]);
+      const bun = invoke(process.execPath, [
+        'src/entrypoints/main.ts',
+        ...args,
+        '--output',
+        bunOutput,
+      ]);
       assert.equal(ruby.status, expected, ruby.stdout + ruby.stderr);
       assert.equal(bun.status, expected, bun.stdout + bun.stderr);
       const left = JSON.parse(await readFile(rubyOutput, 'utf8')) as ParityReport;

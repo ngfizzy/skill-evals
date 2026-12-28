@@ -1,8 +1,7 @@
 import { connect } from 'node:net';
 
-import { MAX_OUTPUT } from '../../runtime/process/index.ts';
-
-import { MAX_SDK_INPUT, readSdkText } from './sdk-protocol.ts';
+import { MAX_OUTPUT } from '../lib/runtime/process/index.ts';
+import { MAX_SDK_INPUT, readSdkText } from '../lib/adaptors/codex/sdk-protocol.ts';
 
 if (import.meta.main) {
   try {

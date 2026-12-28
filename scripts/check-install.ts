@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,6 +10,7 @@ import {
   seedEvaluationLogin,
   syntheticAuthEnvironment,
 } from '../tests/helpers/evaluation-auth.ts';
+import { reportFixture } from '../tests/helpers/fixture.ts';
 
 const temporary = mkdtempSync(join(tmpdir(), 'skill-evals-install-'));
 const execute = (command: string, args: string[], cwd: string, env = process.env): string => {
@@ -22,15 +23,7 @@ try {
   const packed = JSON.parse(
     execute(
       'npm',
-      [
-        'pack',
-        '--ignore-scripts',
-        '--json',
-        '--pack-destination',
-        temporary,
-        '--cache',
-        join(temporary, 'cache'),
-      ],
+      ['pack', '--json', '--pack-destination', temporary, '--cache', join(temporary, 'cache')],
       process.cwd(),
     ),
   ) as [{ filename: string }];
@@ -54,6 +47,11 @@ try {
 
   const executable = join(prefix, 'node_modules', '.bin', 'skill-evals');
   const installed = join(prefix, 'node_modules', 'skill-evals');
+
+  const installedEnv = {
+    ...process.env,
+    SKILL_EVALS_TEST_ENTRY: join(installed, 'dist', 'main.js'),
+  };
 
   assert.match(execute(executable, ['--help'], temporary), /Usage: skill-evals/);
   assert.match(execute(executable, ['auth', '--help'], temporary), /login\|status\|logout/);
@@ -92,18 +90,24 @@ try {
     process.execPath,
     ['--no-env-file', 'test', 'tests/discovery-cli.test.ts', 'tests/git-cli.test.ts'],
     process.cwd(),
-    { ...process.env, SKILL_EVALS_TEST_ENTRY: join(installed, 'src', 'main.ts') },
+    installedEnv,
   );
   console.log(
     'Installed CLI passed local discovery and HTTPS Git listing and evaluation fixtures.',
   );
 
-  const { writeFileSync } = await import('node:fs');
+  execute(
+    process.execPath,
+    ['--no-env-file', 'test', 'tests/cli.test.ts', '-t', '^Bun executable ignores'],
+    process.cwd(),
+    { ...process.env, SKILL_EVALS_TEST_BIN: executable },
+  );
+
   const probe = join(prefix, 'import-contract.ts');
   writeFileSync(
     probe,
     `import assert from 'node:assert/strict';
-for (const name of ['skill-evals', 'skill-evals/src/catalog/index.ts', 'skill-evals/src/evaluation/runtime/codex-agent.ts']) {
+for (const name of ['skill-evals', 'skill-evals/dist/main.js', 'skill-evals/dist/sdk-worker.js']) {
   await assert.rejects(import(name), (error: unknown) => error instanceof Error &&
     'code' in error && ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(String(error.code)));
 }
@@ -130,24 +134,33 @@ for (const name of ['skill-evals', 'skill-evals/src/catalog/index.ts', 'skill-ev
     assert.equal(await Bun.file(missingReport).exists(), false);
 
     const credentials = await seedEvaluationLogin(data);
-    writeFileSync(
-      probe,
-      `import assert from 'node:assert/strict';
-const {CodexAgent} = await import(${JSON.stringify(join(installed, 'src/evaluation/runtime/codex-agent.ts'))});
-const {AuthStore} = await import(${JSON.stringify(join(installed, 'src/auth/credentials/store.ts'))});
-const {CredentialLock} = await import(${JSON.stringify(join(installed, 'src/auth/credentials/lock.ts'))});
-const {location: store} = await AuthStore.resolve();
-process.env.PATH = ${JSON.stringify(temporary)};
-for (const adapter of ['cli', 'sdk'] as const) {
-  const agent = new CodexAgent(undefined, 20, adapter);
-  await agent.preflight();
-  assert.equal(agent.version, 'codex-cli 0.165.0');
-  const lease = await CredentialLock.acquire(store, undefined, 1000);
-  await lease.release();
-}
-`,
-    );
-    execute(process.execPath, ['--no-env-file', '--no-install', probe], temporary, env);
+    // Native preflight runs before exclusive report creation, which must fail before any turn.
+    const reserved = join(temporary, 'reserved.json');
+    writeFileSync(reserved, 'reserved');
+    for (const adapter of ['cli', 'sdk']) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--no-env-file',
+          '--no-install',
+          installedEnv.SKILL_EVALS_TEST_ENTRY,
+          '--root',
+          root,
+          '--model',
+          'synthetic',
+          '--adapter',
+          adapter,
+          '--output',
+          reserved,
+        ],
+        { cwd: temporary, env: { ...env, PATH: temporary }, encoding: 'utf8', timeout: 30000 },
+      );
+      assert.ifError(result.error);
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, /EEXIST/);
+      assert.equal(await Bun.file(reserved).text(), 'reserved');
+      assert.equal(execute(executable, ['auth', 'status'], temporary, env).trim(), 'signed-in');
+    }
     console.log('Installed native Codex and SDK preflight passed and released their leases.');
 
     const fake = await installFakeCodex(join(temporary, 'fake-native'));
@@ -185,9 +198,15 @@ for (const adapter of ['cli', 'sdk'] as const) {
 
     execute(
       process.execPath,
-      ['--no-env-file', 'test', 'tests/sdk-supervision.test.ts', '-t', '^SDK cancel:'],
+      [
+        '--no-env-file',
+        'test',
+        'tests/sdk-supervision.test.ts',
+        '-t',
+        '^(SDK |native gate |gate death )',
+      ],
       process.cwd(),
-      { ...process.env, SKILL_EVALS_TEST_ENTRY: join(installed, 'src', 'main.ts') },
+      installedEnv,
     );
     console.log(
       'Installed SDK interruption preserved a partial report and stopped native descendants.',
@@ -202,35 +221,44 @@ for (const adapter of ['cli', 'sdk'] as const) {
     console.log('Installed auth smoke skipped outside the audited platform matrix.');
   }
 
-  writeFileSync(
-    probe,
-    `import assert from 'node:assert/strict';
-import {act, createElement} from 'react';
-import {createRoot} from '@opentui/react';
-import {createTestRenderer} from '@opentui/core/testing';
-const {App} = await import(${JSON.stringify(join(installed, 'src', 'display', 'modes', 'interactive', 'app.tsx'))});
-Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
-const setup = await createTestRenderer({width: 80, height: 24});
-const root = createRoot(setup.renderer);
-try {
-  await act(async () => root.render(createElement(App, {
-    snapshot: {report: {results: [], selected_cases: 0, model: 'fixture', judge_model: 'fixture',
-      summary: {passed: 0, failed: 0, errors: 0, pending: 0, assertion_score: null}},
-      entries: [], path: 'synthetic.json', finished: true},
-    options: {color: 'never', progress: 'none'}, onExit() {}, onFailure: assert.fail,
-  })));
-  await setup.flush();
-  assert.match(setup.captureCharFrame(), /No completed cases recorded/);
-} finally { await act(async () => root.unmount()); await setup.dispose(); }
-`,
-  );
-  execute(process.execPath, [probe], temporary);
+  await checkInteractiveReplay(executable, temporary);
   console.log(
-    'Installed TSX view rendered with React and the native OpenTUI dependency outside checkout.',
+    'Installed bundled view rendered with React and the native OpenTUI dependency outside checkout.',
   );
   console.log(
     'Packed installation passed outside checkout: executable help and both fixture formats.',
   );
 } finally {
   rmSync(temporary, { recursive: true, force: true });
+}
+
+async function checkInteractiveReplay(executable: string, cwd: string): Promise<void> {
+  const report = join(cwd, 'replay.json');
+  writeFileSync(report, JSON.stringify(reportFixture(0)));
+  const decoder = new TextDecoder();
+  let output = '';
+  let rendered = false;
+  const child = Bun.spawn([executable, '--view', report, '--ui', 'interactive'], {
+    cwd,
+    env: { ...process.env, TERM: 'xterm-256color' },
+    timeout: 15000,
+    killSignal: 'SIGKILL',
+    terminal: {
+      cols: 100,
+      rows: 30,
+      data(terminal, bytes) {
+        output += decoder.decode(bytes, { stream: true });
+        if (!rendered && output.includes('No completed cases recorded')) {
+          rendered = true;
+          terminal.write('q');
+        }
+      },
+    },
+  });
+  try {
+    assert.equal(await child.exited, 0, 'Interactive replay must exit on q');
+    assert.ok(rendered, 'Expected the empty report view in the terminal');
+  } finally {
+    child.terminal?.close();
+  }
 }
