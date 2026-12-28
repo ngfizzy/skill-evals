@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { colorEnabled } from '../src/display/common/terminal/index.ts';
 import { resultSections, verdictItems } from '../src/display/common/case-content/index.ts';
-import { palette } from '../src/display/modes/interactive/theme.ts';
+import { palette } from '../src/display/modes/interactive/common/theme/theme.ts';
 import {
   CASE_STATUS,
   caseState,

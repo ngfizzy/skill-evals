@@ -1,7 +1,7 @@
 import { CliRenderEvents, createCliRenderer } from '@opentui/core';
 import { createRoot } from '@opentui/react';
 
-import { App, type AppProps } from './app.tsx';
+import { App, type AppProps } from './App.tsx';
 import type { ViewSnapshot } from './types.ts';
 
 export interface InteractiveSession {
