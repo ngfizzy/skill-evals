@@ -19,7 +19,7 @@ export interface CaseSectionsProps {
   entry: EvaluationCase;
   sections: ResultSection[];
   focus: number;
-  isClosed(id: string, initial: boolean): boolean;
+  isClosed: (id: string, initial: boolean) => boolean;
   result: CaseResult | undefined;
   state: CaseState;
   phase: EvaluationPhase | undefined;

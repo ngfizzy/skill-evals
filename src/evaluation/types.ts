@@ -37,8 +37,8 @@ export interface EvaluateOptions {
 }
 
 export interface EvaluationCallbacks {
-  onPhase(entry: Readonly<EvaluationCase>, phase: EvaluationPhase): void;
-  onCaseSaved(result: Readonly<CaseResult>, checkpoint: ReportCheckpoint): void;
+  onPhase: (entry: Readonly<EvaluationCase>, phase: EvaluationPhase) => void;
+  onCaseSaved: (result: Readonly<CaseResult>, checkpoint: ReportCheckpoint) => void;
 }
 
 export interface EvaluationRunnerDependencies extends EvaluationCallbacks {

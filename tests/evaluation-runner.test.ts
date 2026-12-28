@@ -129,9 +129,9 @@ test('interruption preserves completed results and pending count in a valid atom
   await skill(root, 'routing', doc);
   const controller = new AbortController(),
     agent = fakeAgent();
-  const call = agent.call;
+  const originalCall = agent.call.bind(agent);
   agent.call = async function (prompt, request) {
-    const response = await call.call(this, prompt, request);
+    const response = await originalCall(prompt, request);
     if (this.calls.length === 2) controller.abort();
     return response;
   };

@@ -111,21 +111,6 @@ export class AuthCleanup {
     await AuthCleanup.verifyWorkspace(store, await AuthCleanup.guardianRecord(store, workspace));
   }
 
-  private static async guardianRecord(
-    store: AuthStoreLocation,
-    workspace: string,
-  ): Promise<OwnedCleanup> {
-    const owned = await AuthCleanup.readRecord(store);
-    if (
-      !owned ||
-      owned.record.workspace !== workspace ||
-      owned.record.phase !== 'guardian' ||
-      owned.record.guardian !== process.pid
-    )
-      throw new AuthError('cleanup-required');
-    return owned;
-  }
-
   // Only a caller holding the lease may recover an unclaimed record.
   static async finishUnclaimed(store: AuthStoreLocation, workspace: string): Promise<void> {
     await AuthCleanup.workspaceCleanup(store, () =>
@@ -155,6 +140,21 @@ export class AuthCleanup {
 
     await AuthCleanup.deleteRecord(store, owned);
     return true;
+  }
+
+  private static async guardianRecord(
+    store: AuthStoreLocation,
+    workspace: string,
+  ): Promise<OwnedCleanup> {
+    const owned = await AuthCleanup.readRecord(store);
+    if (
+      !owned ||
+      owned.record.workspace !== workspace ||
+      owned.record.phase !== 'guardian' ||
+      owned.record.guardian !== process.pid
+    )
+      throw new AuthError('cleanup-required');
+    return owned;
   }
 
   private static async unclaimedRecord(

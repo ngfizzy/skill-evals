@@ -91,9 +91,9 @@ test('a failed role call keeps the exact operator prompt and any completed respo
   const entry = (await loadLocalCatalog([root])).cases[0]!;
   for (const failedModel of ['candidate', 'judge']) {
     const agent = fakeAgent();
-    const call = agent.call;
+    const originalCall = agent.call.bind(agent);
     agent.call = async function (prompt, request) {
-      if (request.model !== failedModel) return call.call(this, prompt, request);
+      if (request.model !== failedModel) return originalCall(prompt, request);
       this.calls.push({ prompt, ...request });
       throw new Error('Adapter unavailable');
     };
@@ -204,13 +204,13 @@ test('large responses cannot amplify the evidence schema or reach the judge abov
   await skill(root);
   const entry = (await loadLocalCatalog([root])).cases[0]!;
   const agent = fakeAgent();
-  const call = agent.call;
+  const originalCall = agent.call.bind(agent);
   agent.call = async function (prompt, request) {
     if (!request.schema) {
       this.calls.push({ prompt, ...request });
       return response + '\nx';
     }
-    return call.call(this, prompt, request);
+    return originalCall(prompt, request);
   };
   const result = await evaluateFixture(agent, entry, 'Skill');
   assert.equal(result.status, 'error');

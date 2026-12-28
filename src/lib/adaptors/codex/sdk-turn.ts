@@ -77,8 +77,6 @@ class SdkBridge {
   completed = false;
   failure?: unknown;
 
-  private readonly cancel = () => this.controller.abort();
-
   private constructor(
     private readonly workspace: string,
     private readonly turn: CodexTurn,
@@ -136,6 +134,8 @@ class SdkBridge {
       new Promise<void>((resolve) => this.server.close(() => resolve())),
     ]);
   }
+
+  private readonly cancel = () => this.controller.abort();
 
   private accept(socket: Socket): void {
     if (this.request || this.closed || this.signal.aborted) {

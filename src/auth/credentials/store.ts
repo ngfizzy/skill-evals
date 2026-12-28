@@ -156,35 +156,6 @@ export class AuthStore {
     }
   }
 
-  private async readCredentials(): Promise<string | undefined> {
-    await this.assertValid();
-
-    let file: FileHandle;
-    try {
-      file = await open(
-        this.location.authFile,
-        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-      );
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-      throw new AuthError('invalid-store');
-    }
-
-    try {
-      const text = await this.readCredentialFile(file);
-
-      if (!chatgptCredentialsSchema.safeParse(JSON.parse(text)).success)
-        throw new AuthError('invalid-credentials');
-
-      return text;
-    } catch (error) {
-      if (error instanceof AuthError) throw error;
-      throw new AuthError('invalid-credentials');
-    } finally {
-      await file.close();
-    }
-  }
-
   async assertValid(): Promise<void> {
     try {
       const canonical = await realpath(this.location.directory);
@@ -220,6 +191,35 @@ export class AuthStore {
   static assertPrivateFile(stat: Stats): void {
     if (!AuthStore.isOwnedWithMode(stat, PRIVATE_FILE_MODE) || !stat.isFile() || stat.nlink !== 1)
       throw new AuthError('invalid-store');
+  }
+
+  private async readCredentials(): Promise<string | undefined> {
+    await this.assertValid();
+
+    let file: FileHandle;
+    try {
+      file = await open(
+        this.location.authFile,
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw new AuthError('invalid-store');
+    }
+
+    try {
+      const text = await this.readCredentialFile(file);
+
+      if (!chatgptCredentialsSchema.safeParse(JSON.parse(text)).success)
+        throw new AuthError('invalid-credentials');
+
+      return text;
+    } catch (error) {
+      if (error instanceof AuthError) throw error;
+      throw new AuthError('invalid-credentials');
+    } finally {
+      await file.close();
+    }
   }
 
   private static isOwnedWithMode(stat: Stats, mode: number): boolean {

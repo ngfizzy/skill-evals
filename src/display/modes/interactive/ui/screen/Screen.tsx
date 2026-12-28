@@ -22,7 +22,7 @@ const WIDE_LAYOUT = 100;
 export interface ScreenProps {
   snapshot: ViewSnapshot;
   options: Pick<DisplayOptions, 'color' | 'progress' | 'width'>;
-  onExit(): void;
+  onExit: () => void;
   /** Overrides the renderer's theme report; used to render each palette deterministically. */
   themeMode?: ThemeMode;
 }

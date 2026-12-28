@@ -146,14 +146,6 @@ class NativeOutput {
     this.decode(chunk, stream);
   }
 
-  private decode(chunk: Buffer | undefined, stream: OutputStream): void {
-    const text = this.decoders[stream].decode(chunk, { stream: chunk !== undefined });
-
-    if (stream === 'stdout') this.stdout.push(text);
-
-    for (const line of this.lines[stream].push(text)) this.announce(line);
-  }
-
   finish(): string {
     this.decode(undefined, 'stdout');
     this.decode(undefined, 'stderr');
@@ -161,6 +153,14 @@ class NativeOutput {
     this.announce(this.lines.stderr.remainder);
 
     return this.stdout.join('');
+  }
+
+  private decode(chunk: Buffer | undefined, stream: OutputStream): void {
+    const text = this.decoders[stream].decode(chunk, { stream: chunk !== undefined });
+
+    if (stream === 'stdout') this.stdout.push(text);
+
+    for (const line of this.lines[stream].push(text)) this.announce(line);
   }
 
   private announce(text: string): void {

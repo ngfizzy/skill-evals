@@ -54,10 +54,6 @@ export class AuthHarness {
     return join(this.store.directory, '.auth.lock');
   }
 
-  private get tracePath(): string {
-    return join(this.root, 'trace.json');
-  }
-
   async service(
     mode: FakeCodexAuthMode = 'normal',
     options: Pick<AuthServiceOptions, 'timeoutMs' | 'lockWaitMs'> = {},
@@ -129,6 +125,10 @@ export class AuthHarness {
       children.map(async (child) => (await once(child, 'exit'))[0]),
     );
     assert.deepEqual(exitCodes, Array(writers).fill(0));
+  }
+
+  private get tracePath(): string {
+    return join(this.root, 'trace.json');
   }
 
   private spawnHelper(name: string, args: string[]): ChildProcess {
