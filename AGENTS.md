@@ -24,9 +24,12 @@ siblings. Use one blank line between groups. Inside functions, use blank lines b
 steps such as validation, setup, persistence, and result handling. Keep statements that perform the
 same step together.
 
-Use the `react-structure` skill to organize React code. Load OpenTUI dynamically for interactive
-mode only. Keep plain output usable without initializing the native renderer. Share case sections
-across both views, and never infer skill boundaries by splitting the recorded prompt.
+Use the `react-structure` skill to organize React code. If the skill is unavailable, follow the
+[interactive React layout](src/display/README.md#interactive-react-structure).
+
+Load OpenTUI dynamically for interactive mode only. Keep plain output usable without initializing
+the native renderer. Share case sections across both views, and never infer skill boundaries by
+splitting the recorded prompt.
 
 During edits, run `bun run test:fast` for the in-process suites or target one file with
 `bun --no-env-file test ./tests/commands.test.ts`. The `test` script includes the whole tests
