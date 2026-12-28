@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 
 import { millisecondsToSeconds } from '../../../../../lib/common/index.ts';
 import type { DisplayOptions } from '../../../../common/index.ts';
-
 import type { ViewSnapshot } from '../../types.ts';
-import { formatElapsed } from '../../view-model.ts';
+
+import { formatElapsed } from './helpers/formatElapsed.ts';
 
 export function useRunElapsed(
   snapshot: ViewSnapshot,

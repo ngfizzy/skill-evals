@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import type { CaseResult } from '../../../../../evaluation/index.ts';
 import { useTheme } from '../../common/theme/context.ts';
 import { ink } from '../../common/theme/theme.ts';
-import { CASE_STATUS } from '../../view-model.ts';
 
+import { CASE_STATUS } from '../common/statusVisuals.ts';
 import { Badge, Quote } from '../ui/index.ts';
 
 export function ErrorVerdict({ result }: { result: CaseResult }): ReactNode {

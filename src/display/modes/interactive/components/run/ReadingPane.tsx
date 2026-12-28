@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 import type { useRunNavigation } from '../../features/run/useRunNavigation.ts';
-import { CASE_STATUS } from '../../view-model.ts';
+
+import { CASE_STATUS } from '../common/statusVisuals.ts';
 import { Notice } from '../ui/index.ts';
 import { CaseDetail } from '../case/index.ts';
 import { HelpPanel } from './HelpPanel.tsx';

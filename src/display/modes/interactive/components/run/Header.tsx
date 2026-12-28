@@ -4,10 +4,11 @@ import { singleLine } from '../../../../../lib/common/index.ts';
 import type { Summary } from '../../../../../evaluation/report/index.ts';
 import { useTheme } from '../../common/theme/context.ts';
 import { BOLD, borderInk, ink } from '../../common/theme/theme.ts';
-import { CASE_STATUS, progressCells } from '../../view-model.ts';
-import type { StatusStyle } from '../../view-model.ts';
 
+import { CASE_STATUS } from '../common/statusVisuals.ts';
+import type { StatusStyle } from '../common/types.ts';
 import { Badge, Count } from '../ui/index.ts';
+import { progressCells } from './helpers/progressCells.ts';
 
 export interface HeaderProps {
   run: StatusStyle;

@@ -7,11 +7,12 @@ import type { DisplayOptions } from '../../../common/index.ts';
 
 import { ThemeProvider } from '../common/theme/ThemeProvider.tsx';
 import type { ThemeMode } from '../common/theme/theme.ts';
+import { runState } from '../features/run/helpers/runState.ts';
 import { useRunElapsed } from '../features/run/useRunElapsed.ts';
 import { useRunLayout } from '../features/run/useRunLayout.ts';
 import { useRunNavigation } from '../features/run/useRunNavigation.ts';
 import type { ViewSnapshot } from '../types.ts';
-import { phaseLabel, runState, runStatus } from '../view-model.ts';
+import { phaseLabel, runStatus } from '../components/common/statusVisuals.ts';
 import { Footer } from '../components/ui/index.ts';
 import { CaseList } from '../components/case/index.ts';
 import { ConfirmBar } from '../components/run/ConfirmBar.tsx';

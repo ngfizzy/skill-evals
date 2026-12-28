@@ -3,8 +3,8 @@ import { useKeyboard } from '@opentui/react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ViewSnapshot } from '../../types.ts';
-import { caseState } from '../../view-model.ts';
 
+import { caseState } from './helpers/caseState.ts';
 import { useAnchoredCase } from './useAnchoredCase.ts';
 
 export function useRunNavigation(snapshot: ViewSnapshot, wide: boolean, onExit: () => void) {
