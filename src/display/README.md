@@ -80,12 +80,20 @@ anchoring. It supplies the terminal theme through
 [`ThemeProvider`](modes/interactive/common/theme/ThemeProvider.tsx) inside the boundary so layout
 failures reach the session's failure handler.
 
+The [run helpers](modes/interactive/features/run/helpers/) derive case and run states, count
+criteria met and format elapsed time.
+[Status visuals](modes/interactive/components/common/statusVisuals.ts) map those states to icons,
+labels and tones and supply the operator and grader phase labels.
+
 - [Run components](modes/interactive/components/run/) render the header, reading pane, help and stop
-  confirmation. The reading pane selects help, an empty state or case detail.
+  confirmation. The header uses
+  [progressCells](modes/interactive/components/run/helpers/progressCells.ts) to show completed
+  cases. The reading pane selects help, an empty state or case detail.
 - [Case components](modes/interactive/components/case/index.ts) render navigation rows, case details
-  and response sections. They use
-  [`useSectionSizes`](modes/interactive/components/case/useSectionSizes.ts) for byte counts and the
-  [verdict components](modes/interactive/components/verdict/index.ts) for grading views.
+  and response sections. [`useSectionSizes`](modes/interactive/components/case/useSectionSizes.ts)
+  measures the skill and prompt in bytes. [Case helpers](modes/interactive/components/case/helpers/)
+  format those sizes, section hints and the case detail label. The
+  [verdict components](modes/interactive/components/verdict/index.ts) render grading views.
 - [Primitives](modes/interactive/components/ui/index.ts) render supplied text, icons, tones and
   focus state. [`useTheme`](modes/interactive/common/theme/context.ts) throws if a themed component
   renders outside `ThemeProvider`.

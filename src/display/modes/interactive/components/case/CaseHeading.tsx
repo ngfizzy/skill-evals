@@ -4,8 +4,8 @@ import { singleLine } from '../../../../../lib/common/index.ts';
 import type { EvaluationCase } from '../../../../../evaluation/index.ts';
 import { useTheme } from '../../common/theme/context.ts';
 import { BOLD, ink } from '../../common/theme/theme.ts';
-import type { StatusStyle } from '../../view-model.ts';
 
+import type { StatusStyle } from '../common/types.ts';
 import { Badge } from '../ui/index.ts';
 
 export function CaseHeading({

@@ -5,7 +5,7 @@ import type {
   EvaluationCase,
   EvaluationPhase,
 } from '../../../../../evaluation/index.ts';
-import type { CaseState } from '../../view-model.ts';
+import type { CaseState } from '../../features/run/types.ts';
 
 import { ErrorVerdict } from './ErrorVerdict.tsx';
 import { GradedVerdict } from './GradedVerdict.tsx';

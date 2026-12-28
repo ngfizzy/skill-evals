@@ -4,15 +4,15 @@ import test from 'node:test';
 import { colorEnabled } from '../src/display/common/terminal/index.ts';
 import { resultSections, verdictItems } from '../src/display/common/case-content/index.ts';
 import { palette } from '../src/display/modes/interactive/common/theme/theme.ts';
+import { formatBytes } from '../src/display/modes/interactive/components/case/helpers/formatBytes.ts';
 import {
   CASE_STATUS,
-  caseState,
-  formatBytes,
-  formatElapsed,
-  progressCells,
-  runState,
   runStatus,
-} from '../src/display/modes/interactive/view-model.ts';
+} from '../src/display/modes/interactive/components/common/statusVisuals.ts';
+import { progressCells } from '../src/display/modes/interactive/components/run/helpers/progressCells.ts';
+import { caseState } from '../src/display/modes/interactive/features/run/helpers/caseState.ts';
+import { formatElapsed } from '../src/display/modes/interactive/features/run/helpers/formatElapsed.ts';
+import { runState } from '../src/display/modes/interactive/features/run/helpers/runState.ts';
 import type { CaseResult } from '../src/evaluation/index.ts';
 
 import { contrastRatio } from './helpers/contrast.ts';

@@ -6,10 +6,10 @@ import type {
   EvaluationPhase,
 } from '../../../../../evaluation/index.ts';
 import type { ResultSection } from '../../../../common/case-content/index.ts';
-import { formatBytes } from '../../view-model.ts';
-import type { CaseState } from '../../view-model.ts';
+import type { CaseState } from '../../features/run/types.ts';
 
 import { Body } from './Body.tsx';
+import { sectionMeta } from './helpers/sectionMeta.ts';
 import { ResponseBody } from './ResponseBody.tsx';
 import { useSectionSizes } from './useSectionSizes.ts';
 import { SectionHeader } from '../ui/index.ts';
@@ -68,23 +68,4 @@ export function CaseSections({
       </box>
     );
   });
-}
-
-function sectionMeta(
-  section: ResultSection,
-  collapsed: boolean,
-  bytes: number | undefined,
-): string | undefined {
-  if (section.id === 'raw-judgment')
-    return `unvalidated · not a verdict · Enter to ${collapsed ? 'show' : 'hide'}`;
-  if (section.id === 'skill' || section.id === 'input') {
-    const key = section.id === 'skill' ? 's' : 'p';
-    return [
-      bytes === undefined ? '' : formatBytes(bytes),
-      collapsed ? `hidden · ${key} to show` : `${key} to hide`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
-  return collapsed ? 'hidden · Enter to show' : undefined;
 }

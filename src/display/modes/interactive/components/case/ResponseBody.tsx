@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { CaseResult, EvaluationPhase } from '../../../../../evaluation/index.ts';
 import type { ResultSection } from '../../../../common/case-content/index.ts';
-import type { CaseState } from '../../view-model.ts';
+import type { CaseState } from '../../features/run/types.ts';
 
 import { Notice, Quote } from '../ui/index.ts';
 

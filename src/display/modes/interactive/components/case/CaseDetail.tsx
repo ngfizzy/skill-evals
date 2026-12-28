@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { CASE_STATUS, criteriaMet, phaseLabel } from '../../view-model.ts';
+import { CASE_STATUS } from '../common/statusVisuals.ts';
 
+import { detailLabel } from './helpers/detailLabel.ts';
 import { CaseHeading } from './CaseHeading.tsx';
 import { CaseSections, type CaseSectionsProps } from './CaseSections.tsx';
 
@@ -25,17 +26,4 @@ export function CaseDetail({ position, followNote, ...caseProps }: CaseDetailPro
       <CaseSections {...caseProps} />
     </>
   );
-}
-
-function detailLabel(
-  state: CaseSectionsProps['state'],
-  result: CaseSectionsProps['result'],
-  phase: CaseSectionsProps['phase'],
-): string {
-  const met = criteriaMet(result);
-  if (met) return `${met.met} of ${met.total} criteria met`;
-  if (state === 'error') return `unscored · ${result?.error_stage ?? 'execution'} stage`;
-  if (state === 'running') return phaseLabel(phase);
-  if (state === 'pending') return 'queued';
-  return state === 'not-run' ? 'the run stopped before this case' : '';
 }

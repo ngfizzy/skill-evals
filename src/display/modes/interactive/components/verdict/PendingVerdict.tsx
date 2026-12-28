@@ -4,7 +4,7 @@ import type { EvaluationCase, EvaluationPhase } from '../../../../../evaluation/
 import { singleLine, terminalText } from '../../../../../lib/common/index.ts';
 import { useTheme } from '../../common/theme/context.ts';
 import { BOLD, ink } from '../../common/theme/theme.ts';
-import type { CaseState } from '../../view-model.ts';
+import type { CaseState } from '../../features/run/types.ts';
 
 import { Notice } from '../ui/index.ts';
 

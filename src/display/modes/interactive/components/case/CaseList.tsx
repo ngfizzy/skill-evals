@@ -5,16 +5,18 @@ import { singleLine } from '../../../../../lib/common/index.ts';
 import type { EvaluationCase } from '../../../../../evaluation/index.ts';
 import { useTheme } from '../../common/theme/context.ts';
 import { BOLD, borderInk, fillInk, ink, toneColor } from '../../common/theme/theme.ts';
-import { CASE_STATUS, type CaseState } from '../../view-model.ts';
+import type { CaseState } from '../../features/run/types.ts';
 
-const SHORT_LABEL: Record<CaseState, string> = {
+import { CASE_STATUS } from '../common/statusVisuals.ts';
+
+const SHORT_LABEL = {
   passed: 'pass',
   failed: 'fail',
   error: 'error',
   running: 'running',
   pending: 'queued',
   'not-run': 'not run',
-};
+} as const satisfies Record<CaseState, string>;
 
 export interface CaseListProps {
   entries: readonly Readonly<EvaluationCase>[];
