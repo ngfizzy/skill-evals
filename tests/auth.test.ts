@@ -19,7 +19,8 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { spyOn } from 'bun:test';
 
-import { loginUrl, readAuthRequest } from '../src/auth/contracts/protocol.ts';
+import { readAuthRequest } from '../src/auth/contracts/protocol.ts';
+import { loginUrl } from '../src/lib/adaptors/codex/login-url.ts';
 import { AuthCleanup } from '../src/auth/credentials/cleanup.ts';
 import { CredentialLock } from '../src/auth/credentials/lock.ts';
 import { AuthStore } from '../src/auth/credentials/store.ts';
@@ -226,7 +227,10 @@ describe('cleanup ownership', () => {
       await lease.release();
     }
 
-    assert.equal(JSON.parse(await readFile(record, 'utf8')).phase, 'removed');
+    assert.equal(
+      (JSON.parse(await readFile(record, 'utf8')) as { phase: string }).phase,
+      'removed',
+    );
     await assert.rejects(lstat(workspace), { code: 'ENOENT' });
 
     await mkdir(workspace, { mode: 0o700 });
@@ -637,7 +641,7 @@ describe('AuthService', () => {
       await AuthCleanup.begin(auth.store, workspace);
       await AuthCleanup.prepareGuardian(auth.store, workspace);
 
-      const script = fileURLToPath(new URL('../src/auth/runtime/guarded-auth.ts', import.meta.url));
+      const script = fileURLToPath(new URL('../src/entrypoints/guarded-auth.ts', import.meta.url));
       const child = childProcess.spawn(
         process.execPath,
         [
@@ -659,7 +663,9 @@ describe('AuthService', () => {
       );
       t.after(() => killAndWait(child));
 
-      const [code] = await once(child, 'close', { signal: AbortSignal.timeout(5000) });
+      const [code] = (await once(child, 'close', {
+        signal: AbortSignal.timeout(5000),
+      })) as unknown[];
       assert.equal(code, 2);
       assert.equal(await AuthCleanup.pending(auth.store), false);
       await assert.rejects(lstat(workspace), { code: 'ENOENT' });
@@ -756,7 +762,7 @@ describe('AuthService', () => {
       await assert.rejects(service.execute('login'), authError('cleanup-required'));
       const record = JSON.parse(
         await readFile(join(auth.store.directory, '.auth-context.json'), 'utf8'),
-      );
+      ) as { workspace: string; guardian: number };
       workspace = record.workspace;
       assert.ok(workspace);
       assert.ok(record.guardian > 0);
@@ -768,10 +774,10 @@ describe('AuthService', () => {
       if (!workspace) {
         const record = JSON.parse(
           await readFile(join(auth.store.directory, '.auth-context.json'), 'utf8'),
-        );
+        ) as { workspace: string; guardian: number };
         workspace = record.workspace;
       }
-      await rename(workspace + '.moved', workspace!);
+      await rename(workspace + '.moved', workspace);
       const lease = await CredentialLock.acquire(auth.store, undefined, 5000);
       await lease.release();
     }
@@ -786,7 +792,7 @@ describe('AuthService', () => {
     await assert.rejects(service.execute('login'), authError('cleanup-required'));
 
     const path = join(auth.store.directory, '.auth-context.json');
-    const record = JSON.parse(await readFile(path, 'utf8'));
+    const record = JSON.parse(await readFile(path, 'utf8')) as { workspace: string };
     await assert.rejects(
       CredentialLock.acquire(auth.store, undefined, 50),
       authError('cleanup-required'),

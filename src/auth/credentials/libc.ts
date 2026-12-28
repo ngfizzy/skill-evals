@@ -1,6 +1,6 @@
 import { dlopen, toArrayBuffer, type Pointer } from 'bun:ffi';
 
-import { readInt32 } from '../../utils/index.ts';
+import { readInt32 } from '../../lib/common/index.ts';
 import { AuthError } from '../contracts/errors.ts';
 import {
   AUDITED_BUN_VERSION,

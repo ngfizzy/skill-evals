@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { z } from 'zod';
 
-import { isSameFile, readBounded } from '../../utils/index.ts';
+import { isSameFile, readBounded } from '../../lib/common/index.ts';
 import { AuthError } from '../contracts/errors.ts';
 import type { AuthStoreLocation } from '../contracts/types.ts';
 
@@ -22,7 +22,8 @@ export class AuthCleanup {
     if (existing) {
       if (
         existing.record.phase === 'guardian' &&
-        existing.record.guardian === Libc.load().parentProcessId() &&
+        (existing.record.guardian === process.pid ||
+          existing.record.guardian === Libc.load().parentProcessId()) &&
         existing.record.workspace === workspace &&
         isSameFile(existing.record, await lstat(workspace))
       )
@@ -110,21 +111,6 @@ export class AuthCleanup {
     await AuthCleanup.verifyWorkspace(store, await AuthCleanup.guardianRecord(store, workspace));
   }
 
-  private static async guardianRecord(
-    store: AuthStoreLocation,
-    workspace: string,
-  ): Promise<OwnedCleanup> {
-    const owned = await AuthCleanup.readRecord(store);
-    if (
-      !owned ||
-      owned.record.workspace !== workspace ||
-      owned.record.phase !== 'guardian' ||
-      owned.record.guardian !== process.pid
-    )
-      throw new AuthError('cleanup-required');
-    return owned;
-  }
-
   // Only a caller holding the lease may recover an unclaimed record.
   static async finishUnclaimed(store: AuthStoreLocation, workspace: string): Promise<void> {
     await AuthCleanup.workspaceCleanup(store, () =>
@@ -142,7 +128,7 @@ export class AuthCleanup {
 
     if (owned.record.phase === 'guardian') throw new AuthError('cleanup-required');
 
-    await AuthCleanup.workspaceCleanup(store, async () => owned)();
+    await AuthCleanup.workspaceCleanup(store, () => Promise.resolve(owned))();
   }
 
   // A new lease holder can remove a completed record after checking that the workspace is gone.
@@ -154,6 +140,21 @@ export class AuthCleanup {
 
     await AuthCleanup.deleteRecord(store, owned);
     return true;
+  }
+
+  private static async guardianRecord(
+    store: AuthStoreLocation,
+    workspace: string,
+  ): Promise<OwnedCleanup> {
+    const owned = await AuthCleanup.readRecord(store);
+    if (
+      !owned ||
+      owned.record.workspace !== workspace ||
+      owned.record.phase !== 'guardian' ||
+      owned.record.guardian !== process.pid
+    )
+      throw new AuthError('cleanup-required');
+    return owned;
   }
 
   private static async unclaimedRecord(

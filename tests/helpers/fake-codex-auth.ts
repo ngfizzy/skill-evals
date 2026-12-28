@@ -17,7 +17,7 @@ import {
 import { join, dirname } from 'node:path';
 
 import { Libc } from '../../src/auth/credentials/libc.ts';
-import { AUDITED_CODEX_VERSION_OUTPUT } from '../../src/adaptors/codex-helpers.ts';
+import { AUDITED_CODEX_VERSION_OUTPUT } from '../../src/lib/adaptors/codex/version.ts';
 
 export type FakeCodexAuthMode =
   | 'normal'
@@ -78,7 +78,10 @@ export async function runFakeCodexAuth(
   }
 
   const authFile = join(process.env.CODEX_HOME!, 'auth.json');
-  const ownership = JSON.parse(readFileSync(join(store, '.auth-context.json'), 'utf8'));
+  const ownership = JSON.parse(readFileSync(join(store, '.auth-context.json'), 'utf8')) as {
+    guardian: number;
+    workspace: string;
+  };
 
   writeTrace(tracePath, ownership.guardian);
 

@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { TestContext } from 'node:test';
 
-import type { Agent, AgentRequest } from '../../src/adaptors/index.ts';
+import type { Agent, AgentRequest } from '../../src/evaluation/common/agent.ts';
 import { Catalog, type CatalogLoadOptions } from '../../src/catalog/index.ts';
 import type { Criterion } from '../../src/evaluation/index.ts';
-import type { Report } from '../../src/report/index.ts';
-import { LocalSkillRoot } from '../../src/sources/index.ts';
+import type { Report } from '../../src/evaluation/report/index.ts';
+import { LocalSkillRoot } from '../../src/catalog/sources/index.ts';
 
 export async function loadLocalCatalog(
   roots: readonly string[],
@@ -26,8 +26,9 @@ export async function skill(
   name = 'routing',
   doc: unknown = jsonCase(),
   format = 'json',
+  parent = 'skills',
 ): Promise<string> {
-  const path = join(root, 'skills', name);
+  const path = join(root, parent, name);
   await mkdir(path, { recursive: true });
   await writeFile(join(path, 'SKILL.md'), `# ${name}\nUse Routine. Keep this bounded.\n`);
   if (format === 'json') {
@@ -70,7 +71,7 @@ export function fakeAgent(mode = 'pass'): FakeAgent {
       if (request.signal?.aborted) throw new Error('Evaluation interrupted');
       if (!request.schema) return 'Routine. Keep this bounded.';
       if (mode === 'invalid') return 'not JSON';
-      const data: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
+      const data = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!) as { criteria: Criterion[] };
       return JSON.stringify({
         assertions: data.criteria.map((criterion) => ({
           id: criterion.id,

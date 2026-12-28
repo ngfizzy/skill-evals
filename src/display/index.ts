@@ -1,2 +1,8 @@
-export { selectRunDisplay } from './run-display.ts';
-export type { RunDisplay, TerminalCapabilities, TerminalIO } from './types.ts';
+export { displaySelector } from './runners/index.ts';
+export type {
+  DisplayOptions,
+  LiveDisplayInput,
+  DisplayRunner,
+  TerminalCapabilities,
+  TerminalIO,
+} from './common/index.ts';

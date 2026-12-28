@@ -2,7 +2,7 @@ import { AuthError } from '../contracts/errors.ts';
 import { parseAuthEvent } from '../contracts/protocol.ts';
 import type { AuthEvent, AuthState } from '../contracts/types.ts';
 
-import { LineBuffer } from './lines.ts';
+import { LineBuffer } from '../../lib/runtime/process/lines.ts';
 
 // Reads the launcher's newline-delimited JSON events and tracks the reported outcome.
 // Every failure surfaces as an AuthError, so launcher output never reaches diagnostics.

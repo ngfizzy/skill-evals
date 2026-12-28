@@ -1,8 +1,10 @@
 import { lstat, unlink } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 
-import { AUDITED_CODEX_VERSION_OUTPUT } from '../../adaptors/codex-helpers.ts';
-import { isSameFile, readBounded, sha256, type FileIdentity } from '../../utils/index.ts';
+import { CodexError } from '../../lib/adaptors/codex/errors.ts';
+import { NativeAuthSession } from '../../lib/adaptors/codex/native-auth.ts';
+import { isSameFile, readBounded, sha256, type FileIdentity } from '../../lib/common/index.ts';
+
 import { AuthError } from '../contracts/errors.ts';
 import type {
   AuthEvent,
@@ -20,17 +22,7 @@ import {
   stagedLoginStore,
   type NativeAuthContext,
 } from './context.ts';
-import { GuardedAuth } from './guarded-auth.ts';
-import { runNativeAuth } from './native.ts';
-
-const VERSION_PROBE_TIMEOUT_MS = 20_000;
-
-const NATIVE_AUTH_CONFIG = [
-  '-c',
-  'cli_auth_credentials_store="file"',
-  '-c',
-  'forced_login_method="chatgpt"',
-];
+import { GuardedAuth } from './guarded-auth-launch.ts';
 
 type EventSink = (event: AuthEvent) => void;
 
@@ -80,6 +72,12 @@ export class AuthLauncherJob {
       const job = new AuthLauncherJob(request, store, lease, emit);
       const state = await job.perform(await store.inspectCredentials());
       emit({ type: 'state', state });
+    } catch (error) {
+      if (error instanceof CodexError) {
+        throw new AuthError(error.code === 'unsupported-runtime' ? error.code : 'operation-failed');
+      }
+
+      throw error;
     } finally {
       await lease.release();
     }
@@ -100,7 +98,7 @@ export class AuthLauncherJob {
     const { store, workspace } = this.request;
     const context = await createLoginContext(store, workspace);
     try {
-      const session = new NativeAuthSession(this.request, this.lease, context, this.emit);
+      const session = this.nativeSession(context);
       await session.verifyRuntime();
 
       await session.run('login');
@@ -119,7 +117,7 @@ export class AuthLauncherJob {
 
     const context = await createAuthContext(this.request.store, this.request.workspace);
     try {
-      const session = new NativeAuthSession(this.request, this.lease, context, this.emit);
+      const session = this.nativeSession(context);
       await session.verifyRuntime();
       await context.verifyLink();
 
@@ -140,41 +138,15 @@ export class AuthLauncherJob {
       await context.dispose();
     }
   }
-}
 
-// Runs the audited native Codex executable inside an isolated context with the lease inherited.
-class NativeAuthSession {
-  constructor(
-    private readonly request: AuthLauncherRequest,
-    private readonly lease: CredentialLease,
-    private readonly context: NativeAuthContext,
-    private readonly emit: EventSink,
-  ) {}
-
-  async verifyRuntime(): Promise<void> {
-    const version = await this.runNative(['--version'], VERSION_PROBE_TIMEOUT_MS);
-
-    if (version.code !== 0 || version.stdout.trim() !== AUDITED_CODEX_VERSION_OUTPUT)
-      throw new AuthError('unsupported-runtime');
-  }
-
-  async run(operation: 'login' | 'logout'): Promise<void> {
-    const result = await this.runNative(
-      [...NATIVE_AUTH_CONFIG, operation],
-      this.request.timeoutMs,
-      this.emit,
-    );
-    if (result.code !== 0) throw new AuthError('operation-failed');
-  }
-
-  private runNative(args: string[], timeoutMs: number, onEvent?: EventSink) {
-    return runNativeAuth({
+  private nativeSession({ directory, env }: NativeAuthContext): NativeAuthSession {
+    return new NativeAuthSession({
       executable: this.request.nativeExecutable,
-      args,
-      context: this.context,
+      directory,
+      env,
       lockFd: this.lease.fd,
-      timeoutMs,
-      ...(onEvent ? { onEvent } : {}),
+      timeoutMs: this.request.timeoutMs,
+      onLoginUrl: (url) => this.emit({ type: 'login-url', url }),
     });
   }
 }

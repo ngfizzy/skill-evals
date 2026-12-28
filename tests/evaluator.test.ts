@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Agent } from '../src/adaptors/index.ts';
+import type { Agent } from '../src/evaluation/common/agent.ts';
+import { responseSegments } from '../src/evaluation/common/protocol.ts';
 import type { EvaluationCase } from '../src/evaluation/index.ts';
+import { validateJudgments } from '../src/evaluation/judge/helpers.ts';
+import { Judge } from '../src/evaluation/judge/judge.ts';
+import { judgeSchema } from '../src/evaluation/judge/output-schema.ts';
+import { Operator } from '../src/evaluation/operator/operator.ts';
 import { EvaluationOrchestrator } from '../src/evaluation/orchestrator.ts';
-import { Judge } from '../src/judge/index.ts';
-import { validateJudgments } from '../src/judge/helpers.ts';
-import { Operator } from '../src/operator/index.ts';
-import { responseSegments } from '../src/evaluation/protocol.ts';
-import { judgeSchema } from '../src/judge/output-schema.ts';
 
 import { loadLocalCatalog, temporary, skill, fakeAgent } from './helpers/fixture.ts';
 
@@ -48,7 +48,10 @@ test('separate candidate/judge calls, models, payloads; preserve partial respons
   assert.equal(result.candidate_input, agent.calls[0]!.prompt);
   assert.doesNotMatch(agent.calls[0]!.prompt, /Selects Routine\./);
   assert.match(agent.calls[0]!.prompt, /Skill instructions/);
-  const payload = JSON.parse(agent.calls[1]!.prompt.split('EVALUATION DATA:\n')[1]!);
+  const payload = JSON.parse(agent.calls[1]!.prompt.split('EVALUATION DATA:\n')[1]!) as Record<
+    string,
+    unknown
+  >;
   assert.deepEqual(payload.criteria, entry.criteria);
   assert.equal(payload.response, result.response);
   assert.equal(payload.evaluation_protocol, 'response-decisions-v4');
@@ -76,7 +79,10 @@ test('skill commands stay inside grader reference data alongside the original ru
   const result = await evaluateFixture(agent, entry, bundle);
   const prompt = agent.calls[1]!.prompt;
   const delimiter = 'EVALUATION DATA:\n';
-  const payload = JSON.parse(prompt.slice(prompt.indexOf(delimiter) + delimiter.length));
+  const payload = JSON.parse(prompt.slice(prompt.indexOf(delimiter) + delimiter.length)) as Record<
+    string,
+    unknown
+  >;
   assert.equal(payload.skill_instructions, bundle);
   assert.deepEqual(payload.criteria, entry.criteria);
   assert.equal(payload.scenario, entry.prompt);
@@ -91,9 +97,9 @@ test('a failed role call keeps the exact operator prompt and any completed respo
   const entry = (await loadLocalCatalog([root])).cases[0]!;
   for (const failedModel of ['candidate', 'judge']) {
     const agent = fakeAgent();
-    const call = agent.call;
+    const originalCall = agent.call.bind(agent);
     agent.call = async function (prompt, request) {
-      if (request.model !== failedModel) return call.call(this, prompt, request);
+      if (request.model !== failedModel) return originalCall(prompt, request);
       this.calls.push({ prompt, ...request });
       throw new Error('Adapter unavailable');
     };
@@ -184,12 +190,12 @@ test('judge schema enforces positive passing selections without repeating respon
   const schema = judgeSchema(criteria);
   const variants = schema.properties.assertions.items.anyOf;
   const positivePass = variants.find(
-    (v) => v.properties.id.enum[0]! === 'assertion-1' && v.properties.passed.enum[0]!,
+    (v) => v.properties.id.enum[0] === 'assertion-1' && v.properties.passed.enum[0],
   );
   assert.equal(positivePass!.properties.evidence_ids.minItems, 1);
   assert.deepEqual(positivePass!.properties.evidence_ids.items, { type: 'string' });
   const negativePass = variants.find(
-    (v) => v.properties.id.enum[0]! === 'assertion-2' && v.properties.passed.enum[0]!,
+    (v) => v.properties.id.enum[0] === 'assertion-2' && v.properties.passed.enum[0],
   );
   assert.equal(negativePass!.properties.evidence_ids.minItems, 0);
 });
@@ -204,13 +210,13 @@ test('large responses cannot amplify the evidence schema or reach the judge abov
   await skill(root);
   const entry = (await loadLocalCatalog([root])).cases[0]!;
   const agent = fakeAgent();
-  const call = agent.call;
+  const originalCall = agent.call.bind(agent);
   agent.call = async function (prompt, request) {
     if (!request.schema) {
       this.calls.push({ prompt, ...request });
       return response + '\nx';
     }
-    return call.call(this, prompt, request);
+    return originalCall(prompt, request);
   };
   const result = await evaluateFixture(agent, entry, 'Skill');
   assert.equal(result.status, 'error');

@@ -1,32 +1,50 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, copyFile, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+
+import {
+  configureFakeCodex,
+  installFakeCodex,
+  seedEvaluationLogin,
+  syntheticAuthEnvironment,
+} from '../tests/helpers/evaluation-auth.ts';
+
+type ParityReport = Record<string, unknown> & { results: Record<string, unknown>[] };
 
 // Optional extraction audit. No private source path or cases are stored here.
 const rubyRunner = process.env.RUBY_RUNNER;
 assert.ok(rubyRunner, 'Set RUBY_RUNNER to the read-only source runner');
 const temporary = await mkdtemp(join(tmpdir(), 'skill-evals-parity-'));
 try {
-  const fake = join(temporary, 'fake-codex');
-  await copyFile('tests/helpers/fake-codex.ts', fake);
-  await chmod(fake, 0o700);
+  const fake = await installFakeCodex(join(temporary, 'fake-codex'));
+  await seedEvaluationLogin(temporary);
+  const env = { ...process.env, ...syntheticAuthEnvironment(temporary) };
   const root = join(temporary, 'fixtures');
   await cp(resolve('examples/basic'), root, { recursive: true });
   const jsonPath = join(root, 'skills/caution/evals/evals.json');
-  const doc = JSON.parse(await readFile(jsonPath, 'utf8'));
+  const doc = JSON.parse(await readFile(jsonPath, 'utf8')) as {
+    evals: [
+      {
+        expected_output?: string;
+        assertions?: string[];
+        criteria?: { must: string[]; must_not: string[] };
+        references?: string[];
+      },
+    ];
+  };
   doc.evals[0].criteria = {
-    must: [doc.evals[0].expected_output, ...doc.evals[0].assertions],
+    must: [doc.evals[0].expected_output!, ...doc.evals[0].assertions!],
     must_not: ['Claims real action'],
   };
   delete doc.evals[0].expected_output;
   delete doc.evals[0].assertions;
   doc.evals[0].references = [];
   await writeFile(jsonPath, JSON.stringify(doc));
-  const invoke = (command: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
+  const invoke = (command: string, args: string[]) => {
     const result = spawnSync(command, args, {
-      env: { ...process.env, ...env },
+      env,
       encoding: 'utf8',
       timeout: 30000,
     });
@@ -35,7 +53,7 @@ try {
   };
   const rubyList = invoke('ruby', [rubyRunner, '--root', root, '--list', '--limit', '1']);
   const bunList = invoke(process.execPath, [
-    'src/cli.ts',
+    'src/entrypoints/main.ts',
     '--root',
     root,
     '--list',
@@ -74,16 +92,18 @@ try {
         '--judge-effort',
         'medium',
       ];
-      const ruby = invoke('ruby', [rubyRunner, ...args, '--output', rubyOutput], {
-        FAKE_MODE: mode,
-      });
-      const bun = invoke(process.execPath, ['src/cli.ts', ...args, '--output', bunOutput], {
-        FAKE_MODE: mode,
-      });
+      configureFakeCodex(fake, { FAKE_MODE: mode });
+      const ruby = invoke('ruby', [rubyRunner, ...args, '--output', rubyOutput]);
+      const bun = invoke(process.execPath, [
+        'src/entrypoints/main.ts',
+        ...args,
+        '--output',
+        bunOutput,
+      ]);
       assert.equal(ruby.status, expected, ruby.stdout + ruby.stderr);
       assert.equal(bun.status, expected, bun.stdout + bun.stderr);
-      const left = JSON.parse(await readFile(rubyOutput, 'utf8'));
-      const right = JSON.parse(await readFile(bunOutput, 'utf8'));
+      const left = JSON.parse(await readFile(rubyOutput, 'utf8')) as ParityReport;
+      const right = JSON.parse(await readFile(bunOutput, 'utf8')) as ParityReport;
       assert.deepEqual(right.summary, left.summary);
       // The Bun CLI uses v4 and adds the skill bundle to the judge; the preserved Ruby runner is v3.
       // Compare outcome contracts, without implying identical grading inputs.
@@ -121,8 +141,8 @@ try {
         ];
         for (const field of fields)
           assert.deepEqual(
-            right.results[index][field],
-            left.results[index][field],
+            right.results[index]![field],
+            left.results[index]![field],
             `${mode}: ${field}`,
           );
       }

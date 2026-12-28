@@ -3,12 +3,12 @@ import { chmod, readFile, unlink, writeFile, symlink, mkdir } from 'node:fs/prom
 import { delimiter, join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { parseRootInput } from '../src/sources/index.ts';
+import { parseRootInput } from '../src/catalog/sources/index.ts';
 
 import { skill } from './helpers/fixture.ts';
 import { FIXTURE_SECRET, gitServer } from './helpers/git-server.ts';
 
-const sources = resolve('src/sources/index.ts');
+const sources = resolve('src/catalog/sources/index.ts');
 const file = 'skills/routing/SKILL.md';
 
 test('root inputs reject credentials, non-HTTPS transports and ambiguous revisions', () => {
@@ -59,7 +59,7 @@ test('HTTPS snapshots pin HEAD, branches, annotated tags and full commits', asyn
     const current = repo.publish();
     assert.notEqual(current, original);
 
-    active.stdin.end();
+    await active.stdin.end();
     const next = await reader.read();
     assert.match(Buffer.from(next.value ?? []).toString(), /Use Routine/);
     assert.equal(await active.exited, 0, await new Response(active.stderr).text());
@@ -109,7 +109,7 @@ test('fetch uses the configured HTTPS credential helper and redacts failures', a
     }),
   );
   assert.equal(authenticated.code, 0, authenticated.err);
-  assert.equal(JSON.parse(authenticated.out).commit, commit);
+  assert.equal((JSON.parse(authenticated.out) as { commit: string }).commit, commit);
   assert.ok(server.requests.some((request) => request.authenticated));
   assert.doesNotMatch(authenticated.out + authenticated.err, new RegExp(FIXTURE_SECRET));
 
@@ -130,6 +130,14 @@ test('rewrites and redirects are rejected and failed multi-root resolution clean
   const repo = await server.repository();
   await skill(repo.work);
   repo.publish();
+
+  const invalid = await collect(
+    probe(server, [`git+${server.url()}`, `git+${server.url()}#short`]),
+  );
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.err, /Git revision must be a full branch ref/);
+  assert.equal(server.requests.length, 0);
+  await server.assertClean();
 
   const redirect = await collect(probe(server, [`git+${server.url('redirect')}`]));
   assert.equal(redirect.code, 2);
@@ -224,7 +232,7 @@ test('Git runs fetch with an empty hook directory even when a working hook is co
   );
   const fetched = await collect(probe(server, [`git+${server.url()}`], { env: { PATH } }));
   assert.equal(fetched.code, 0, fetched.err);
-  assert.equal(JSON.parse(fetched.out).commit, commit);
+  assert.equal((JSON.parse(fetched.out) as { commit: string }).commit, commit);
   await assert.rejects(readFile(marker), { code: 'ENOENT' });
   await server.assertClean();
 });
@@ -298,7 +306,7 @@ function probe(
       '--no-env-file',
       '-e',
       `
-      import { parseRootInput, resolveRoots } from ${JSON.stringify(sources)};
+      import { RootResolver } from ${JSON.stringify(sources)};
       const controller = new AbortController();
       process.on('SIGINT', () => controller.abort());
       if (${accelerateFetchTimeout}) {
@@ -306,7 +314,7 @@ function probe(
         globalThis.setTimeout = (fn, ms, ...args) => schedule(fn, ms === 60_000 ? 1200 : ms, ...args);
       }
       try {
-        const resolved = await resolveRoots(process.argv.slice(1).map(parseRootInput), controller.signal);
+        const resolved = await RootResolver.open(process.argv.slice(1), controller.signal);
         try {
           const [{commit}] = resolved.gitSources;
           if (${wait}) {
@@ -348,7 +356,7 @@ async function wrapGit(root: string, body: string): Promise<string> {
 }
 
 async function collect(child: ReturnType<typeof probe>) {
-  child.stdin.end();
+  await child.stdin.end();
   const [code, out, err] = await Promise.all([
     child.exited,
     new Response(child.stdout).text(),

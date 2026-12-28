@@ -1,12 +1,17 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 
-import { formatCaseResult } from '../src/display/output.ts';
-import { withSummary } from '../src/report/index.ts';
-import { TerminalRenderer } from '../src/display/terminal.ts';
+import {
+  displaySelector,
+  type DisplayOptions,
+  type TerminalCapabilities,
+  type TerminalIO,
+} from '../src/display/index.ts';
+import { formatCaseResult } from '../src/display/modes/plain/format.ts';
+import { DisplayLifetimeManager } from '../src/display/runners/display-lifetime-manager.ts';
+import { PlainDisplayRunner } from '../src/display/runners/modes/plain.ts';
 import type { CaseResult, EvaluationCase } from '../src/evaluation/index.ts';
-import type { Options } from '../src/runner/index.ts';
-import type { TerminalCapabilities, TerminalIO } from '../src/display/index.ts';
+import { withSummary } from '../src/evaluation/report/index.ts';
 
 import { reportFixture } from './helpers/fixture.ts';
 
@@ -38,7 +43,10 @@ const result: CaseResult = {
 };
 const strip = (text: string): string => text.replace(/\u001b\[[0-9;]*m/g, '');
 
-function capture(overrides: Partial<TerminalCapabilities> = {}, options: Partial<Options> = {}) {
+function capture(
+  overrides: Partial<TerminalCapabilities> = {},
+  options: Partial<DisplayOptions> = {},
+) {
   const out: string[] = [],
     err: string[] = [],
     status: string[] = [];
@@ -54,11 +62,52 @@ function capture(overrides: Partial<TerminalCapabilities> = {}, options: Partial
       ...overrides,
     },
   };
-  const renderer = new TerminalRenderer(io, { color: 'auto', progress: 'auto', ...options });
+  const runner = new PlainDisplayRunner(
+    io,
+    { color: 'auto', progress: 'auto', ...options },
+    new DisplayLifetimeManager(io),
+  );
   const initial = withSummary(reportFixture(2));
   const report = withSummary({ ...initial, results: [result] });
-  return { renderer, out, err, status, initial, report };
+  return { runner, out, err, status, initial, report };
 }
+
+test('plain provider opens a PlainDisplayRunner with detached lifecycle callbacks', async () => {
+  const out: string[] = [];
+  const err: string[] = [];
+  const options: DisplayOptions = {
+    ui: 'plain',
+    color: 'never',
+    progress: 'plain',
+    fullInput: false,
+  };
+  const io: TerminalIO = { out: (text) => out.push(text), err: (text) => err.push(text) };
+  const signal = new AbortController().signal;
+  const provider = displaySelector.select(options.ui, io.terminal);
+
+  const initialCheckpoint = withSummary(reportFixture());
+  const checkpoint = withSummary({ ...initialCheckpoint, results: [result] });
+  const runner = await provider.open(
+    { kind: 'live', initialCheckpoint, entries: [result], path: 'report.json' },
+    options,
+    io,
+    signal,
+    () => {},
+  );
+  assert.equal(provider, PlainDisplayRunner);
+  assert.ok(runner instanceof PlainDisplayRunner);
+
+  const { phase, caseSaved, finish, dispose } = runner;
+  phase(result, 'candidate');
+  caseSaved(result, checkpoint);
+  finish(checkpoint);
+  dispose();
+
+  assert.match(err.join('\n'), /operator running/);
+  assert.match(out.join('\n'), /Report: report\.json/);
+  assert.ok(out.join('\n').includes(result.response!));
+  assert.match(out.join('\n'), /1 passed, 0 failed, 0 errors, 0 pending/);
+});
 
 test('color styles only owned labels; full payload, response and evidence survive narrow wrapping', () => {
   assert.equal(
@@ -81,24 +130,30 @@ test('color styles only owned labels; full payload, response and evidence surviv
   assert.ok(ownLabels.includes('\n    Reason: raw text\n    Evidence: raw text\n'));
 });
 
-test('TTY progress tracks actual operator/grader phases, clears around permanent output and stops its timer', async () => {
+test('TTY progress tracks actual operator/grader phases, clears around permanent output and stops its timer', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+
   const c = capture();
   const earlier = { ...result, key: 'caution/earlier' };
   const initial = withSummary({ ...c.initial, selected_cases: 3, results: [earlier] });
   const saved = withSummary({ ...initial, results: [earlier, result] });
-  c.renderer.start(initial, 'report.json');
-  c.renderer.phase(result, 'candidate');
+  c.runner.start(initial, 'report.json');
+  c.runner.phase(result, 'candidate');
   assert.match(strip(c.status.at(-1)!), /1\/3 complete · case 2\/3/);
-  c.renderer.phase(result, 'judge');
+  const initialWrites = c.status.length;
+  t.mock.timers.tick(1000);
+  assert.ok(c.status.length > initialWrites);
+
+  c.runner.phase(result, 'judge');
   assert.ok(c.status.some((text) => text.includes('operator running')));
   assert.ok(c.status.some((text) => text.includes('grader running')));
   assert.ok(c.status.every((text) => text.startsWith('\r\u001b[2K')));
-  c.renderer.caseSaved(result, saved);
-  c.renderer.phase({ ...result, key: 'caution/two' }, 'candidate');
+  c.runner.caseSaved(result, saved);
+  c.runner.phase({ ...result, key: 'caution/two' }, 'candidate');
   assert.match(strip(c.status.at(-1)!), /2\/3 complete · case 3\/3/);
-  c.renderer.finish(saved);
+  c.runner.finish(saved);
   const writes = c.status.length;
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  t.mock.timers.tick(1000);
   assert.equal(c.status.length, writes);
   assert.equal(c.err.length, 0);
   assert.ok(c.out.join('\n').includes(result.response!));
@@ -109,11 +164,11 @@ test('TTY progress tracks actual operator/grader phases, clears around permanent
 test('redirected output is append-only plain text with phase lines, and forced color never enables cursor motion', () => {
   for (const color of ['auto', 'always'] as const) {
     const c = capture({ stdoutTTY: false, stderrTTY: false }, { color });
-    c.renderer.start(c.initial, 'report.json');
-    c.renderer.phase(result, 'candidate');
-    c.renderer.phase(result, 'judge');
-    c.renderer.caseSaved(result, c.report);
-    c.renderer.finish(c.report);
+    c.runner.start(c.initial, 'report.json');
+    c.runner.phase(result, 'candidate');
+    c.runner.phase(result, 'judge');
+    c.runner.caseSaved(result, c.report);
+    c.runner.finish(c.report);
     assert.equal(c.status.length, 0);
     assert.equal(c.err.length, 2);
     assert.doesNotMatch(c.err.join('\n'), /\u001b|\r/);
@@ -125,10 +180,10 @@ test('redirected output is append-only plain text with phase lines, and forced c
 test('NO_COLOR and dumb terminals disable automatic styling, and progress none produces no updates', () => {
   for (const environment of [{ TERM: 'xterm', NO_COLOR: '1' }, { TERM: 'dumb' }]) {
     const c = capture({ environment }, { progress: 'none' });
-    c.renderer.start(c.initial, 'report.json');
-    c.renderer.phase(result, 'candidate');
-    c.renderer.caseSaved(result, c.report);
-    c.renderer.finish(c.report);
+    c.runner.start(c.initial, 'report.json');
+    c.runner.phase(result, 'candidate');
+    c.runner.caseSaved(result, c.report);
+    c.runner.finish(c.report);
     assert.doesNotMatch(c.out.join('\n'), /\u001b/);
     assert.equal(c.status.length, 0);
     assert.equal(c.err.length, 0);
@@ -153,9 +208,9 @@ test('error and interruption presentation preserves unscored errors and raw mode
   const c = capture();
   const initial = withSummary(reportFixture());
   const report = withSummary({ ...initial, interrupted: true, results: [failed] });
-  c.renderer.start(initial, 'report.json');
-  c.renderer.caseSaved(failed, report);
-  c.renderer.finish(report);
+  c.runner.start(initial, 'report.json');
+  c.runner.caseSaved(failed, report);
+  c.runner.finish(report);
   assert.match(strip(c.out.join('\n')), /INTERRUPTED/);
   assert.match(
     strip(c.out.join('\n')),
@@ -166,9 +221,9 @@ test('error and interruption presentation preserves unscored errors and raw mode
 test('small TTY uses a bounded status line while long case identifiers stay complete in permanent output', () => {
   const c = capture({ columns: 20 });
   const entry: EvaluationCase = { ...result, key: 'caution/' + 'long'.repeat(50) };
-  c.renderer.start(c.initial, 'report.json');
-  c.renderer.phase(entry, 'candidate');
+  c.runner.start(c.initial, 'report.json');
+  c.runner.phase(entry, 'candidate');
   for (const value of c.status)
     assert.ok(Bun.stringWidth(strip(value.replace(/^\r\u001b\[2K/, ''))) < 20);
-  c.renderer.dispose();
+  c.runner.dispose();
 });
