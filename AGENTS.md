@@ -24,14 +24,9 @@ siblings. Use one blank line between groups. Inside functions, use blank lines b
 steps such as validation, setup, persistence, and result handling. Keep statements that perform the
 same step together.
 
-Load OpenTUI dynamically for interactive mode only. Keep plain output usable without initializing
-the native renderer. Share case sections across both views, and never infer skill boundaries by
-splitting the recorded prompt. Keep the interactive mount and `app.tsx` at the mode root. Keep each
-component under `ui/` in its own file. Put reusable controls in `ui/components/primitive/`,
-evaluation components in `ui/components/semantic/`, and screen assembly and local components in
-`ui/screen/`. Primitives use display values and theme support. Define custom hooks in the mode's
-`hooks/` directory and context objects in `contexts/`. Components import the hooks and context they
-use. When a component chooses between distinct views, return a named component for each branch.
+Use the `react-structure` skill to organize React code. Load OpenTUI dynamically for interactive
+mode only. Keep plain output usable without initializing the native renderer. Share case sections
+across both views, and never infer skill boundaries by splitting the recorded prompt.
 
 During edits, run `bun run test:fast` for the in-process suites or target one file with
 `bun --no-env-file test ./tests/commands.test.ts`. The `test` script includes the whole tests

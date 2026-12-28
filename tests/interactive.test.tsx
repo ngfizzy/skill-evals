@@ -7,14 +7,17 @@ import { createTestRenderer } from '@opentui/core/testing';
 import { act } from 'react';
 import { createRoot } from '@opentui/react';
 
-import { App } from '../src/display/modes/interactive/app.tsx';
+import { App } from '../src/display/modes/interactive/App.tsx';
+import { ViewBoundary } from '../src/display/modes/interactive/app/ViewBoundary.tsx';
+import { ThemeProvider } from '../src/display/modes/interactive/common/theme/ThemeProvider.tsx';
+import { palette } from '../src/display/modes/interactive/common/theme/theme.ts';
+import { Notice } from '../src/display/modes/interactive/components/ui/index.ts';
 import { DisplayLifetimeManager } from '../src/display/runners/display-lifetime-manager.ts';
 import { InteractiveDisplayRunner } from '../src/display/runners/modes/interactive.ts';
 import { createInteractive, type ViewSnapshot } from '../src/display/modes/interactive/index.ts';
 import { withSummary } from '../src/evaluation/report/index.ts';
 import { sha256 } from '../src/lib/common/sha256.ts';
 import { candidatePrompt } from '../src/evaluation/operator/prompt.ts';
-import { palette } from '../src/display/modes/interactive/theme.ts';
 import type { CaseResult, EvaluationCase } from '../src/evaluation/index.ts';
 
 import { reportFixture } from './helpers/fixture.ts';
@@ -619,6 +622,46 @@ for (const variant of ['passed', 'error'] as const) {
     }
   });
 }
+
+test('Notice requires ThemeProvider and renders with its supplied color', async (t) => {
+  const setup = await createTestRenderer({ width: 40, height: 3 });
+  const root = createRoot(setup.renderer);
+  const notice = (
+    <Notice icon="!" tone="accent">
+      Waiting
+    </Notice>
+  );
+  const accent = '#123456';
+  const message = 'Theme UI requires ThemeProvider';
+  const logError = console.error;
+  t.mock.method(console, 'error', (error: unknown, ...details: unknown[]) => {
+    if (!(error instanceof Error && error.message === message)) logError(error, ...details);
+  });
+  let failure: unknown;
+
+  try {
+    await act(async () => {
+      root.render(<ViewBoundary onFailure={(error) => (failure = error)}>{notice}</ViewBoundary>);
+    });
+    assert.ok(failure instanceof Error);
+    assert.equal(failure.message, message);
+
+    await act(async () => {
+      root.render(
+        <ThemeProvider value={{ color: true, colors: { accent } }}>{notice}</ThemeProvider>,
+      );
+    });
+    await setup.flush();
+
+    assert.match(setup.captureCharFrame(), /! Waiting/);
+    const icon = setup.captureSpans().lines[0]?.spans.find((span) => span.text.includes('!'));
+    assert.ok(icon);
+    assert.equal(hex(icon.fg), accent);
+  } finally {
+    await act(async () => root.unmount());
+    await setup.dispose();
+  }
+});
 
 // Borders, bars and scrollbar cells carry no text, so only text spans are held to contrast rules.
 const DECORATIVE = /^[\s│─━░█┃▐▌▀▄▕▏]+$/;

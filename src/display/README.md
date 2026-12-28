@@ -69,23 +69,26 @@ saved. The imports for evaluation and report **types** are type-only. The intera
 
 ## Interactive React structure
 
-`session.tsx` creates the renderer, mounts `App`, and handles errors reported by React or OpenTUI.
-`app.tsx` wraps `Screen` in `ViewBoundary`. `Screen` sets up the theme and terminal width inside the
-boundary so layout failures reach the session's failure handler. The session renders new snapshots
-into the same React root. [Session](modes/interactive/session.tsx) ·
-[App](modes/interactive/app.tsx) · [Screen](modes/interactive/ui/screen/Screen.tsx)
+The [session](modes/interactive/session.tsx) creates the renderer and mounts
+[`App`](modes/interactive/App.tsx). Each [`ViewSnapshot`](modes/interactive/types.ts) updates the
+same React root with the checkpoint, case entries, current phase and completion state.
 
-Interactive mode owns [`ViewSnapshot`](modes/interactive/types.ts), which carries the checkpoint,
-case entries, current phase, and completion state for the React view.
+`App` wraps [`Screen`](modes/interactive/screens/Screen.tsx) in
+[`ViewBoundary`](modes/interactive/app/ViewBoundary.tsx). The screen uses the
+[run hooks](modes/interactive/features/run/) to manage layout, elapsed time, navigation and scroll
+anchoring. It supplies the terminal theme through
+[`ThemeProvider`](modes/interactive/common/theme/ThemeProvider.tsx) inside the boundary so layout
+failures reach the session's failure handler.
 
-- [Screen components](modes/interactive/ui/screen/components/index.ts) own the run header, reading
-  pane, help, and stop confirmation. The reading pane selects help, an empty state, or case detail.
-- [Case components](modes/interactive/ui/components/semantic/case/index.ts) render navigation rows,
-  case details, and response sections. They use the
-  [verdict barrel](modes/interactive/ui/components/semantic/verdict/index.ts) for grading views.
-- [Primitives](modes/interactive/ui/components/primitive/index.ts) render supplied text, icons,
-  tones, and focus state using the shared theme. The evaluation view model chooses the case and run
-  status values.
+- [Run components](modes/interactive/components/run/) render the header, reading pane, help and stop
+  confirmation. The reading pane selects help, an empty state or case detail.
+- [Case components](modes/interactive/components/case/index.ts) render navigation rows, case details
+  and response sections. They use
+  [`useSectionSizes`](modes/interactive/components/case/useSectionSizes.ts) for byte counts and the
+  [verdict components](modes/interactive/components/verdict/index.ts) for grading views.
+- [Primitives](modes/interactive/components/ui/index.ts) render supplied text, icons, tones and
+  focus state. [`useTheme`](modes/interactive/common/theme/context.ts) throws if a themed component
+  renders outside `ThemeProvider`.
 
 ## Opening a display
 

@@ -1,7 +1,7 @@
 import type { CaseResult, EvaluationPhase } from '../../../evaluation/index.ts';
 import type { Summary } from '../../../evaluation/report/index.ts';
 
-import type { Tone } from './theme.ts';
+import type { Tone } from './common/theme/theme.ts';
 
 /** Presentation-only state names. They never feed grading, reports or exit codes. */
 export type CaseState = 'passed' | 'failed' | 'error' | 'running' | 'pending' | 'not-run';
