@@ -1,8 +1,10 @@
-import { AUTH_OPERATIONS, type AuthOperation } from '../../../auth/contracts/types.ts';
+import type { AuthOperation } from '../../../auth/contracts/types.ts';
 import { AuthError, AuthService } from '../../../auth/index.ts';
 import type { TerminalIO } from '../../../display/index.ts';
 
 import { ParseError, type Command, type CommandContext } from '../common/index.ts';
+
+import type { AuthArgs } from './flags.ts';
 
 type AuthOptions = { mode: 'help' } | { mode: 'operation'; operation: AuthOperation };
 
@@ -14,19 +16,15 @@ export const AUTH_HELP = `Usage: skill-evals auth <login|status|logout>
 
 export class AuthCommand implements Command<AuthOptions> {
   constructor(
-    private readonly args: readonly string[],
+    private readonly options: AuthArgs,
     private readonly context: CommandContext,
   ) {}
 
-  parseInput(): AuthOptions {
-    const { args } = this;
-    if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
-      return { mode: 'help' };
-    }
-
-    const operation = AUTH_OPERATIONS.find((candidate) => candidate === args[0]);
-    if (args.length !== 1 || !operation)
-      throw new ParseError('Usage: skill-evals auth <login|status|logout>');
+  validateInput(): AuthOptions {
+    const { operation, help } = this.options;
+    if (help === 1 && !operation) return { mode: 'help' };
+    if (help) throw new ParseError('Pass either --help or -h on its own');
+    if (!operation) throw new ParseError("missing required argument 'operation'");
 
     return { mode: 'operation', operation };
   }

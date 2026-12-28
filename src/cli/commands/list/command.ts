@@ -3,24 +3,23 @@ import { singleLine } from '../../../lib/common/index.ts';
 
 import {
   buildCatalogOptions,
-  readFlags,
-  validateFlagValues,
+  validateFlags,
+  type CliOptions,
   type CatalogOptions,
   type Command,
   type CommandContext,
 } from '../common/index.ts';
 
-import { listFlags, listFlagValues } from './flags.ts';
+import { listFlagValues } from './flags.ts';
 
 export class ListCommand implements Command<CatalogOptions> {
   constructor(
-    private readonly args: readonly string[],
+    private readonly options: CliOptions,
     private readonly context: CommandContext,
   ) {}
 
-  parseInput(): CatalogOptions {
-    const flags = readFlags(this.args, listFlags);
-    validateFlagValues(flags, listFlagValues);
+  validateInput(): CatalogOptions {
+    const flags = validateFlags(this.options, listFlagValues);
 
     return buildCatalogOptions(flags);
   }

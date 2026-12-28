@@ -5,15 +5,15 @@ import {
   buildCatalogOptions,
   buildDisplayOptions,
   ParseError,
-  readFlags,
-  validateFlagValues,
+  validateFlags,
+  type CliOptions,
   type Command,
   type CommandContext,
 } from '../common/index.ts';
 
 import type { EvaluationAgentConfig } from './agent-factory.ts';
 import { EvaluationRun } from './evaluation-run.ts';
-import { evaluationFlags, evaluationFlagValues } from './flags.ts';
+import { evaluationFlagValues } from './flags.ts';
 
 interface EvaluationOptions extends EvaluationRequest, DisplayOptions {
   agent: EvaluationAgentConfig;
@@ -21,24 +21,23 @@ interface EvaluationOptions extends EvaluationRequest, DisplayOptions {
 
 export class EvaluationCommand implements Command<EvaluationOptions> {
   constructor(
-    private readonly args: readonly string[],
+    private readonly options: CliOptions,
     private readonly context: CommandContext,
   ) {}
 
-  parseInput(): EvaluationOptions {
-    const flags = readFlags(this.args, evaluationFlags);
-    const values = validateFlagValues(flags, evaluationFlagValues);
+  validateInput(): EvaluationOptions {
+    const flags = validateFlags(this.options, evaluationFlagValues);
 
     const { model } = flags;
     if (!model) throw new ParseError('Live runs require --model MODEL');
 
-    const { adapter, timeout, context, effort, 'judge-effort': judgeEffort } = values;
+    const { adapter, timeout, context, effort, judgeEffort } = flags;
     const { catalog, selection } = buildCatalogOptions(flags);
 
     return {
       catalog,
-      selection: { ...selection, limit: values.limit },
-      ...buildDisplayOptions(values, flags['full-input']),
+      selection: { ...selection, limit: flags.limit },
+      ...buildDisplayOptions(flags),
       model,
       agent: {
         provider: 'codex',
@@ -49,7 +48,7 @@ export class EvaluationCommand implements Command<EvaluationOptions> {
       context,
       effort,
       judgeEffort,
-      ...(flags['judge-model'] ? { judgeModel: flags['judge-model'] } : {}),
+      ...(flags.judgeModel ? { judgeModel: flags.judgeModel } : {}),
       ...(flags.output ? { output: flags.output } : {}),
     };
   }

@@ -16,11 +16,17 @@ error, never a candidate fail.
 
 ## Quickstart
 
-Requires Bun 1.4.4 on audited macOS and Linux targets. Installation includes OpenAI's official
-`@openai/codex` at **0.165.0**, the audited version used for live runs. The runner uses that copy by
-default and reads the dedicated ChatGPT evaluation login. Use `--codex PATH` to select a different
-native executable of the same audited version. The direct CLI adapter is the default. Offline
-listing and tests do not require authentication or model calls.
+The CLI runs on Bun 1.4.4 on audited macOS and Linux targets. Development and npm packaging use
+Node.js 24.24.0. CI reads the same version from `.nvmrc`. If you use nvm, run `nvm use` from the
+checkout before installing dependencies.
+
+npm may warn that `@opentui/core@0.8.1` requires Node.js 26.4 or newer. The CLI loads OpenTUI
+through Bun. With npm's `engine-strict` enabled, installation on Node.js 24 fails.
+
+Installation includes OpenAI's official `@openai/codex` at **0.165.0**, the audited version used for
+live runs. The runner uses that copy by default and reads the dedicated ChatGPT evaluation login.
+Use `--codex PATH` to select a different native executable of the same audited version. The direct
+CLI adapter is the default. Offline listing and tests do not require authentication or model calls.
 
 This is a release candidate. The npm name is provisional and no registry installation is available
 yet. Install dependencies and a local tarball:

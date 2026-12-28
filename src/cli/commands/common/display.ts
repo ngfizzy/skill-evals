@@ -1,15 +1,23 @@
+import type { Command } from 'commander';
 import { z } from 'zod';
 
 import type { DisplayOptions } from '../../../display/index.ts';
 import { choice, positiveIntegerOption } from '../../../lib/common/index.ts';
 
 import { MAX_NUMERIC_OPTION } from './limits.ts';
+import { valueOption } from './parse.ts';
 
-export function buildDisplayOptions(
-  flags: z.output<typeof displayFlagValues>,
-  fullInput = false,
-): DisplayOptions {
-  const { color, progress, ui, width } = flags;
+export function registerDisplayFlags(program: Command): void {
+  program
+    .addOption(valueOption('--color [mode]'))
+    .addOption(valueOption('--progress [mode]'))
+    .addOption(valueOption('--width [n]'))
+    .addOption(valueOption('--ui [mode]'))
+    .option('--full-input');
+}
+
+export function buildDisplayOptions(flags: z.output<typeof displayFlagValues>): DisplayOptions {
+  const { color, progress, ui, width, fullInput } = flags;
 
   return {
     color,
@@ -20,19 +28,10 @@ export function buildDisplayOptions(
   };
 }
 
-export const displayFlags = {
-  color: { type: 'string' },
-  progress: { type: 'string' },
-  width: { type: 'string' },
-  ui: { type: 'string' },
-  'full-input': { type: 'boolean' },
-} as const;
-
-export const displayFlagShape = {
+export const displayFlagValues = z.object({
+  fullInput: z.boolean().default(false),
   color: choice(['auto', 'always', 'never']).default('auto'),
   progress: choice(['auto', 'plain', 'none']).default('auto'),
   ui: choice(['auto', 'interactive', 'plain']).default('auto'),
   width: positiveIntegerOption('width', MAX_NUMERIC_OPTION).optional(),
-};
-
-export const displayFlagValues = z.object(displayFlagShape);
+});

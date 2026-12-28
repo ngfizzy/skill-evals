@@ -34,12 +34,11 @@ const expected = [
   ...['console-io', 'dispatch', 'index'].map((name) => `src/cli/${name}.ts`),
   ...['factory', 'index'].map((name) => `src/cli/commands/${name}.ts`),
   ...['auth', 'evaluate', 'help', 'list', 'view'].flatMap((name) =>
-    ['command', 'index'].map((file) => `src/cli/commands/${name}/${file}.ts`),
+    ['command', 'flags', 'index'].map((file) => `src/cli/commands/${name}/${file}.ts`),
   ),
   ...['catalog', 'contracts', 'display', 'index', 'limits', 'parse', 'parse-error'].map(
     (name) => `src/cli/commands/common/${name}.ts`,
   ),
-  ...['evaluate', 'help', 'list', 'view'].map((name) => `src/cli/commands/${name}/flags.ts`),
   'src/cli/commands/evaluate/agent-factory.ts',
   'src/cli/commands/evaluate/evaluation-run.ts',
 

@@ -89,8 +89,9 @@ case entries, current phase, and completion state for the React view.
 
 ## Opening a display
 
-The [CLI dispatcher](../cli/dispatch.ts) constructs a command and passes the result of its
-`parseInput()` to `run(input)`. The evaluate and view commands open displays.
+Commander parses the arguments once. The factory selects a typed command from the parsed options.
+The [CLI dispatcher](../cli/dispatch.ts) passes the result of `validateInput()` to `run(input)`. The
+evaluate and view commands open displays.
 
 The CLI selects a display provider using the requested mode and terminal capabilities. Interactive
 mode requires TTY stdin and stdout and a `TERM` value other than `dumb`. `auto` chooses interactive

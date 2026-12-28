@@ -3,15 +3,13 @@ import { readReport } from '../../../evaluation/report/index.ts';
 
 import {
   buildDisplayOptions,
-  displayFlagValues,
-  ParseError,
-  readFlags,
-  validateFlagValues,
+  validateFlags,
+  type CliOptions,
   type Command,
   type CommandContext,
 } from '../common/index.ts';
 
-import { viewFlags } from './flags.ts';
+import { viewFlagValues } from './flags.ts';
 
 interface ViewOptions {
   reportPath: string;
@@ -20,20 +18,14 @@ interface ViewOptions {
 
 export class ViewCommand implements Command<ViewOptions> {
   constructor(
-    private readonly args: readonly string[],
+    private readonly options: CliOptions,
     private readonly context: CommandContext,
   ) {}
 
-  parseInput(): ViewOptions {
-    const flags = readFlags(this.args, viewFlags);
-    const values = validateFlagValues(flags, displayFlagValues);
+  validateInput(): ViewOptions {
+    const flags = validateFlags(this.options, viewFlagValues);
 
-    if (!flags.view) throw new ParseError('--view requires a report path');
-
-    return {
-      reportPath: flags.view,
-      display: buildDisplayOptions(values, flags['full-input']),
-    };
+    return { reportPath: flags.view, display: buildDisplayOptions(flags) };
   }
 
   async run({ reportPath, display: options }: ViewOptions): Promise<number> {

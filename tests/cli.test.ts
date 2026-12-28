@@ -120,10 +120,13 @@ test('EvaluationRun writes and returns a report without a display', async (t) =>
     import { EvaluationCommand } from './src/cli/commands/evaluate/command.ts';
     import { EvaluationRun } from './src/cli/commands/evaluate/evaluation-run.ts';
 
-    const command = new EvaluationCommand(${JSON.stringify(args)}, {
+    import { CliDispatcher } from './src/cli/dispatch.ts';
+    const parsed = CliDispatcher.parseCli(${JSON.stringify(args)});
+    assert.equal(parsed.kind, 'root');
+    const command = new EvaluationCommand(parsed.options, {
       io: { out: assert.fail, err: assert.fail },
     });
-    const { agent, ...request } = command.parseInput();
+    const { agent, ...request } = command.validateInput();
     const report = await new EvaluationRun(request, agent, new AbortController().signal).run();
     console.log(JSON.stringify(report));
   `;

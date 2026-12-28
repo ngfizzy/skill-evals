@@ -1,22 +1,15 @@
 import { AUDITED_CODEX_VERSION } from '../../../lib/adaptors/codex/version.ts';
 
-import { ParseError, readFlags, type Command, type CommandContext } from '../common/index.ts';
-
-import { helpFlags } from './flags.ts';
+import { ParseError, type Command, type CommandContext } from '../common/index.ts';
 
 export class HelpCommand implements Command<void> {
   constructor(
-    private readonly args: readonly string[],
+    private readonly count: number,
     private readonly context: CommandContext,
   ) {}
 
-  parseInput(): void {
-    const { args } = this;
-    readFlags(args, helpFlags);
-
-    if (args.length !== 1 || (args[0] !== '--help' && args[0] !== '-h')) {
-      throw new ParseError('Pass either --help or -h on its own');
-    }
+  validateInput(): void {
+    if (this.count !== 1) throw new ParseError('Pass either --help or -h on its own');
   }
 
   run(): number {

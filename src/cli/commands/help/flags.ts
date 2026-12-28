@@ -1,3 +1,5 @@
-export const helpFlags = {
-  help: { type: 'boolean', short: 'h' },
-} as const;
+import { helpOption, type Selector } from '../common/parse.ts';
+
+export function helpSelector(): Selector {
+  return { option: helpOption(), allowed: {} };
+}

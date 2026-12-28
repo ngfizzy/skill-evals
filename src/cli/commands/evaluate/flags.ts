@@ -1,24 +1,24 @@
+import type { Command } from 'commander';
 import { z } from 'zod';
 
 import { choice, positiveIntegerOption } from '../../../lib/common/index.ts';
 
-import { catalogFlags, displayFlags, displayFlagShape } from '../common/index.ts';
+import { catalogFlagValues, displayFlagValues } from '../common/index.ts';
 import { limitOption, MAX_NUMERIC_OPTION } from '../common/limits.ts';
+import { valueOption } from '../common/parse.ts';
 
-export const evaluationFlags = {
-  ...catalogFlags,
-  limit: { type: 'string' },
-  timeout: { type: 'string' },
-  model: { type: 'string' },
-  'judge-model': { type: 'string' },
-  codex: { type: 'string' },
-  adapter: { type: 'string' },
-  context: { type: 'string' },
-  effort: { type: 'string' },
-  'judge-effort': { type: 'string' },
-  output: { type: 'string' },
-  ...displayFlags,
-} as const;
+export function registerEvaluationFlags(program: Command): void {
+  program
+    .addOption(valueOption('--timeout [seconds]'))
+    .addOption(valueOption('--model [model]'))
+    .addOption(valueOption('--judge-model [model]'))
+    .addOption(valueOption('--codex [path]'))
+    .addOption(valueOption('--adapter [name]'))
+    .addOption(valueOption('--context [mode]'))
+    .addOption(valueOption('--effort [level]'))
+    .addOption(valueOption('--judge-effort [level]'))
+    .addOption(valueOption('--output [path]'));
+}
 
 const reasoningEffort = choice(['low', 'medium', 'high', 'xhigh']).default('low');
 
@@ -28,6 +28,11 @@ export const evaluationFlagValues = z.object({
   adapter: choice(['cli', 'sdk']).default('cli'),
   context: choice(['full', 'focused']).default('full'),
   effort: reasoningEffort,
-  'judge-effort': reasoningEffort,
-  ...displayFlagShape,
+  judgeEffort: reasoningEffort,
+  ...displayFlagValues.shape,
+  ...catalogFlagValues.shape,
+  model: z.string().optional(),
+  judgeModel: z.string().optional(),
+  codex: z.string().optional(),
+  output: z.string().optional(),
 });

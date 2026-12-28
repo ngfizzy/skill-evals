@@ -128,7 +128,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   ] as const) {
     const combined = await collect(invoke(server, ['--view', output, flag, value]));
     assert.equal(combined.code, 2);
-    assert.ok(combined.err.includes(`Unknown option '${flag}'`), combined.err);
+    assert.ok(combined.err.includes(`cannot be used with option '${flag}`), combined.err);
   }
   assert.equal(server.requests.length, requestCount);
 });
