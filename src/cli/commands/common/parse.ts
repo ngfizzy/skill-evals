@@ -37,7 +37,7 @@ export function registerSelectors(program: Command, selectors: Selector[]): void
 // rejecting preset so --model --list cannot start a live run. --model=--list is literal.
 export function valueOption(flags: string, repeatable = false): Option {
   const option = new Option(flags).preset('');
-  return option.argParser((value, previous: unknown) => {
+  return option.argParser((value, previous: string | string[] | undefined) => {
     if (!value) throw new ParseError(`Option must not be empty: ${option.long}`);
     if (!repeatable) return value;
     return Array.isArray(previous) ? [...previous, value] : [value];

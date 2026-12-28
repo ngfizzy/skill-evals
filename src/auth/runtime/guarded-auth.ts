@@ -46,7 +46,7 @@ export class GuardedAuth {
           try {
             events.consume(chunk);
           } catch (error) {
-            reject(error);
+            reject(error instanceof Error ? error : new AuthError('operation-failed'));
           }
         });
 

@@ -71,7 +71,7 @@ export function fakeAgent(mode = 'pass'): FakeAgent {
       if (request.signal?.aborted) throw new Error('Evaluation interrupted');
       if (!request.schema) return 'Routine. Keep this bounded.';
       if (mode === 'invalid') return 'not JSON';
-      const data: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
+      const data = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!) as { criteria: Criterion[] };
       return JSON.stringify({
         assertions: data.criteria.map((criterion) => ({
           id: criterion.id,

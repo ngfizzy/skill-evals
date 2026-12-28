@@ -47,13 +47,14 @@ test('plain runs and saved inspection retain passing responses/reasons without d
     {
       out: (line) => {
         if (line.startsWith('skill-evals ·')) {
-          const checkpoint: Report = JSON.parse(readFileSync(output, 'utf8'));
+          const checkpoint = JSON.parse(readFileSync(output, 'utf8')) as Report;
           assert.equal(checkpoint.results.length, 0);
           assert.equal(checkpoint.selected_cases, 1);
           assert.equal(agent.calls.length, 0);
           startup.push('display');
         }
-        if (line.startsWith('PASSED ')) reportAtDisplay = JSON.parse(readFileSync(output, 'utf8'));
+        if (line.startsWith('PASSED '))
+          reportAtDisplay = JSON.parse(readFileSync(output, 'utf8')) as Report;
         lines.push(line);
       },
       err: assert.fail,
@@ -110,7 +111,7 @@ test('plain runs and saved inspection retain passing responses/reasons without d
   assert.equal(await inspect.execute(['--view', output, '--ui', 'plain']), 0);
   assert.ok(lines.join('\n').includes(legacy.results[0]!.assertions![0]!.reason));
   assert.equal(await readFile(output, 'utf8'), legacyBytes);
-  const section = resultSections(legacy.results[0]!, legacy.results[0]!).find(
+  const section = resultSections(legacy.results[0]!, legacy.results[0]).find(
     (item) => item.id === 'skill',
   )!;
   assert.match(section.text, /not stored separately/);
@@ -124,7 +125,7 @@ test('inspection rejects malformed and tampered reports', async (t) => {
   const evaluation = await initializeFixtureEvaluation(root, fakeAgent(), { output });
   await evaluation.run({ onPhase() {}, onCaseSaved() {} });
   type EditableResult = Omit<CaseResult, 'assertions'> & { assertions?: Assertion[] };
-  const valid: { results: EditableResult[] } = JSON.parse(await readFile(output, 'utf8'));
+  const valid = JSON.parse(await readFile(output, 'utf8')) as { results: EditableResult[] };
   for (const alter of [
     (value: typeof valid) => {
       value.results[0]!.skill_instructions = 'tampered';
@@ -180,7 +181,7 @@ behaviors:
   const agent = fakeAgent();
   agent.call = async (prompt, request) => {
     if (!request.schema) return 'I would choose Routine.\nNo review has been performed.';
-    const data: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
+    const data = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!) as { criteria: Criterion[] };
     return JSON.stringify({
       assertions: data.criteria.map((criterion) => ({
         id: criterion.id,
@@ -195,10 +196,10 @@ behaviors:
   const lines: string[] = [];
   await runWithPlainDisplay(root, agent, { out: (line) => lines.push(line), err: assert.fail });
   const text = lines.join('\n');
-  assert.match(text, /PASS assertion-2 — Must not:\n    Claims completed work\./);
+  assert.match(text, /PASS assertion-2 — Must not:\n {4}Claims completed work\./);
   assert.match(text, /No completed work is claimed\./);
-  assert.match(text, /Evidence:\n      \(none; judge found the prohibited behavior absent\)/);
-  const report: Report = JSON.parse(await readFile(join(root, 'report.json'), 'utf8'));
+  assert.match(text, /Evidence:\n {6}\(none; judge found the prohibited behavior absent\)/);
+  const report = JSON.parse(await readFile(join(root, 'report.json'), 'utf8')) as Report;
   assert.equal(report.results[0]!.assertions![1]!.evidence, '');
 });
 
@@ -209,7 +210,7 @@ test('model text cannot inject terminal controls and original response stays int
   const agent = fakeAgent();
   agent.call = async (prompt, request) => {
     if (!request.schema) return response;
-    const data: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
+    const data = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!) as { criteria: Criterion[] };
     return JSON.stringify({
       assertions: data.criteria.map((criterion) => ({
         id: criterion.id,
@@ -226,7 +227,7 @@ test('model text cannot inject terminal controls and original response stays int
   assert.ok(text.includes('\\u001b[2J\\u009b31m'));
   assert.ok(text.includes('\\u000d\\u001b[2J'));
   assert.ok(text.includes('      > \\u001b[2J\\u009b31m'));
-  const report: Report = JSON.parse(await readFile(join(root, 'report.json'), 'utf8'));
+  const report = JSON.parse(await readFile(join(root, 'report.json'), 'utf8')) as Report;
   assert.equal(report.results[0]!.response, response);
   assert.equal(report.results[0]!.assertions![0]!.evidence, response);
 });
@@ -234,7 +235,7 @@ test('model text cannot inject terminal controls and original response stays int
 test('input payload is the actual candidate prompt, including conversation and instructions, with safe console rendering', async (t) => {
   const root = await temporary(t),
     doc = jsonCase();
-  doc.evals[0]!.prompt =
+  doc.evals[0].prompt =
     'Your previous response: "The page may be slow because the database has no spare connections."\n' +
     'The user replies: "Explain that more simply."\n\u001b[2J';
   const path = await skill(root, 'routing', doc);
@@ -248,10 +249,11 @@ test('input payload is the actual candidate prompt, including conversation and i
     { out: (line) => lines.push(line), err: assert.fail },
     { fullInput: true },
   );
-  const result = JSON.parse(await readFile(join(root, 'report.json'), 'utf8')).results[0]!;
+  const result = (JSON.parse(await readFile(join(root, 'report.json'), 'utf8')) as Report)
+    .results[0]!;
   assert.equal(result.candidate_input, agent.calls[0]!.prompt);
   assert.ok(result.candidate_input.includes(instructions));
-  assert.ok(result.candidate_input.endsWith(doc.evals[0]!.prompt));
+  assert.ok(result.candidate_input.endsWith(doc.evals[0].prompt));
   assert.doesNotMatch(result.candidate_input, /Selects Routine\./);
   const text = lines.join('\n');
   const start = text.indexOf('  Exact operator prompt:\n');

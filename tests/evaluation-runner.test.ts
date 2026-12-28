@@ -125,7 +125,7 @@ test('the display receives each saved checkpoint and earlier snapshots stay stab
 test('interruption preserves completed results and pending count in a valid atomic report', async (t) => {
   const root = await temporary(t);
   const doc = jsonCase();
-  doc.evals.push({ ...doc.evals[0]!, id: 'second' }, { ...doc.evals[0]!, id: 'third' });
+  doc.evals.push({ ...doc.evals[0], id: 'second' }, { ...doc.evals[0], id: 'third' });
   await skill(root, 'routing', doc);
   const controller = new AbortController(),
     agent = fakeAgent();
@@ -138,7 +138,7 @@ test('interruption preserves completed results and pending count in a valid atom
   const output = join(root, 'partial.json');
   const evaluation = await initializeFixtureEvaluation(root, agent, { output }, controller.signal);
   await evaluation.run({ onPhase() {}, onCaseSaved() {} });
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.equal(report.results.length, 1);
   assert.equal(report.results[0]!.status, 'passed');
   assert.equal(report.summary!.pending, 2);
@@ -149,8 +149,8 @@ test('interruption preserves completed results and pending count in a valid atom
 test('per-case focused context, explicit reasoning efforts and legacy fallback reach agent and report', async (t) => {
   const root = await temporary(t),
     doc = jsonCase();
-  doc.evals[0]!.references = [];
-  doc.evals.push({ ...jsonCase('second').evals[0]! });
+  doc.evals[0].references = [];
+  doc.evals.push({ ...jsonCase('second').evals[0] });
   const path = await skill(root, 'routing', doc);
   await writeFile(join(path, 'SKILL.md'), '# Routing\nKeep it concise. Exemple : résumé.\n');
   const agent = fakeAgent(),
@@ -162,7 +162,7 @@ test('per-case focused context, explicit reasoning efforts and legacy fallback r
     output,
   });
   await evaluation.run({ onPhase() {}, onCaseSaved() {} });
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.equal(report.context, 'focused');
   assert.equal(report.reasoning_effort, 'high');
   assert.equal(report.judge_reasoning_effort, 'medium');
@@ -183,8 +183,8 @@ test('per-case focused context, explicit reasoning efforts and legacy fallback r
 test('grader receives the candidate bundle with dependencies and only the references selected for each case', async (t) => {
   const root = await temporary(t),
     doc = jsonCase();
-  doc.evals[0]!.references = ['references/selected.md'];
-  doc.evals.push({ ...jsonCase('second').evals[0]!, references: [] });
+  doc.evals[0].references = ['references/selected.md'];
+  doc.evals.push({ ...jsonCase('second').evals[0], references: [] });
   const path = await skill(root, 'routing', doc);
   await skill(root, 'dependency', { ...jsonCase(), skill_name: 'dependency' });
   await writeFile(join(root, 'external-skills.yaml'), 'references:\n  routing: [dependency]\n');
@@ -199,12 +199,15 @@ test('grader receives the candidate bundle with dependencies and only the refere
     output,
   });
   await evaluation.run({ onPhase() {}, onCaseSaved() {} });
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.equal(report.evaluation_protocol, 'response-decisions-v4');
   assert.equal(agent.calls.length, 4);
   for (let i = 0; i < 2; i++) {
     const candidate = agent.calls[i * 2]!.prompt;
-    const grader = JSON.parse(agent.calls[i * 2 + 1]!.prompt.split('EVALUATION DATA:\n')[1]!);
+    const grader = JSON.parse(agent.calls[i * 2 + 1]!.prompt.split('EVALUATION DATA:\n')[1]!) as {
+      skill_instructions: string;
+      criteria: unknown;
+    };
     assert.ok(
       candidate.includes(`SKILL INSTRUCTIONS:\n${grader.skill_instructions}\n\nSCENARIO:\n`),
     );

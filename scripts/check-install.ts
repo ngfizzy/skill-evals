@@ -33,7 +33,7 @@ try {
       ],
       process.cwd(),
     ),
-  );
+  ) as [{ filename: string }];
 
   const prefix = join(temporary, 'installed package');
   execute(

@@ -76,8 +76,9 @@ async function verifySdk(): Promise<void> {
   try {
     const entry = import.meta.resolve('@openai/codex-sdk');
     const path = join(dirname(fileURLToPath(entry)), '../package.json');
-    const { version } = JSON.parse(await readFile(path, 'utf8'));
-    if (version !== AUDITED_CODEX_VERSION) throw new Error();
+    z.object({ version: z.literal(AUDITED_CODEX_VERSION) }).parse(
+      JSON.parse(await readFile(path, 'utf8')),
+    );
   } catch {
     throw new CodexError('unsupported-runtime');
   }

@@ -44,15 +44,16 @@ export function useRunNavigation(snapshot: ViewSnapshot, wide: boolean, onExit: 
   const isClosed = (id: string, initial: boolean): boolean =>
     closed[`${entry?.key}/${id}`] ?? initial;
 
+  const currentKey = current?.key;
   useEffect(() => {
-    if (!follow || !current) return;
-    const index = entries.findIndex((item) => item.key === current.key);
+    if (!follow || currentKey === undefined) return;
+    const index = entries.findIndex((item) => item.key === currentKey);
     if (index >= 0) {
       setSelected(index);
       setFocusId('scenario');
       scroll.current?.scrollTo(0);
     }
-  }, [current?.key, follow, entries]);
+  }, [currentKey, follow, entries]);
 
   useEffect(() => {
     if (wide) list.current?.scrollChildIntoView(`case-${selected}`);
@@ -93,7 +94,8 @@ export function useRunNavigation(snapshot: ViewSnapshot, wide: boolean, onExit: 
     }
 
     if (key.name === 'q') {
-      snapshot.finished ? onExit() : setStopRequested(true);
+      if (snapshot.finished) onExit();
+      else setStopRequested(true);
       return;
     }
 

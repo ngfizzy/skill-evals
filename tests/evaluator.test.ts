@@ -48,7 +48,10 @@ test('separate candidate/judge calls, models, payloads; preserve partial respons
   assert.equal(result.candidate_input, agent.calls[0]!.prompt);
   assert.doesNotMatch(agent.calls[0]!.prompt, /Selects Routine\./);
   assert.match(agent.calls[0]!.prompt, /Skill instructions/);
-  const payload = JSON.parse(agent.calls[1]!.prompt.split('EVALUATION DATA:\n')[1]!);
+  const payload = JSON.parse(agent.calls[1]!.prompt.split('EVALUATION DATA:\n')[1]!) as Record<
+    string,
+    unknown
+  >;
   assert.deepEqual(payload.criteria, entry.criteria);
   assert.equal(payload.response, result.response);
   assert.equal(payload.evaluation_protocol, 'response-decisions-v4');
@@ -76,7 +79,10 @@ test('skill commands stay inside grader reference data alongside the original ru
   const result = await evaluateFixture(agent, entry, bundle);
   const prompt = agent.calls[1]!.prompt;
   const delimiter = 'EVALUATION DATA:\n';
-  const payload = JSON.parse(prompt.slice(prompt.indexOf(delimiter) + delimiter.length));
+  const payload = JSON.parse(prompt.slice(prompt.indexOf(delimiter) + delimiter.length)) as Record<
+    string,
+    unknown
+  >;
   assert.equal(payload.skill_instructions, bundle);
   assert.deepEqual(payload.criteria, entry.criteria);
   assert.equal(payload.scenario, entry.prompt);
@@ -184,12 +190,12 @@ test('judge schema enforces positive passing selections without repeating respon
   const schema = judgeSchema(criteria);
   const variants = schema.properties.assertions.items.anyOf;
   const positivePass = variants.find(
-    (v) => v.properties.id.enum[0]! === 'assertion-1' && v.properties.passed.enum[0]!,
+    (v) => v.properties.id.enum[0] === 'assertion-1' && v.properties.passed.enum[0],
   );
   assert.equal(positivePass!.properties.evidence_ids.minItems, 1);
   assert.deepEqual(positivePass!.properties.evidence_ids.items, { type: 'string' });
   const negativePass = variants.find(
-    (v) => v.properties.id.enum[0]! === 'assertion-2' && v.properties.passed.enum[0]!,
+    (v) => v.properties.id.enum[0] === 'assertion-2' && v.properties.passed.enum[0],
   );
   assert.equal(negativePass!.properties.evidence_ids.minItems, 0);
 });

@@ -87,7 +87,9 @@ export class Catalog {
     try {
       dependency.requires.push(...(await EvalFileReader.readRequires(dependency.root)));
     } catch (error) {
-      throw new Error(`Invalid dependency metadata for ${name}: ${message(error)}`);
+      throw new Error(`Invalid dependency metadata for ${name}: ${message(error)}`, {
+        cause: error,
+      });
     }
 
     this.checkSkillLimit();

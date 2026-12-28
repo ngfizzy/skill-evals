@@ -53,6 +53,7 @@ export class PlainDisplayRunner implements DisplayRunner {
     this.width = options.width ?? (capabilities?.stdoutTTY ? capabilities.columns : Infinity);
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- Both providers reject setup failures asynchronously.
   static async open(
     input: DisplayInput,
     options: DisplayOptions,

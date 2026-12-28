@@ -26,10 +26,10 @@ async function readReportText(path: string): Promise<string> {
   try {
     if (!(await file.stat()).isFile()) throw new Error('Report must be a regular JSON file');
     for await (const chunk of file.createReadStream({ autoClose: false })) {
-      const buffer = Buffer.from(chunk);
-      bytes += buffer.length;
+      if (!Buffer.isBuffer(chunk)) throw new Error('Expected binary report data');
+      bytes += chunk.length;
       if (bytes > 64 * 1024 * 1024) throw new Error('Report exceeds the 64 MiB inspection limit');
-      chunks.push(buffer);
+      chunks.push(chunk);
     }
   } finally {
     await file.close();

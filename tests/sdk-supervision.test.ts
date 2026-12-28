@@ -90,10 +90,10 @@ for (const phase of ['launcher', 'starting']) {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       });
       const done = once(child, 'close');
-      const [ready] = await Promise.race([
-        once(child.stdout!, 'data'),
+      const [ready] = (await Promise.race([
+        once(child.stdout, 'data'),
         done.then(() => assert.fail('fixture exited before recording its workspace')),
-      ]);
+      ])) as unknown[];
       assert.match(String(ready), /waiting for registration/);
       assert.equal(await AuthCleanup.pending(store), true);
 
@@ -187,7 +187,7 @@ for (const interruption of [
       const call = await until(async (): Promise<NativeCall | undefined> => {
         try {
           const data = await readFile(log, 'utf8');
-          return JSON.parse(data.split('\n')[0]!);
+          return JSON.parse(data.split('\n')[0]!) as NativeCall;
         } catch {
           return undefined;
         }
@@ -259,7 +259,7 @@ for (const interruption of [
       if (interruption === 'launcher') {
         const record = JSON.parse(
           await readFile(join(dirname(credentials), '.auth-context.json'), 'utf8'),
-        );
+        ) as { workspace: string; phase: string };
         assert.equal(record.workspace, workspace);
         assert.equal(record.phase, 'guardian');
         assert.match(diagnostics, /cleanup could not be verified/);
@@ -280,7 +280,7 @@ for (const interruption of [
       assert.equal(status.exitCode, 0);
       assert.equal(status.stdout.toString().trim(), 'signed-in');
 
-      const report: Report = JSON.parse(await readFile(output, 'utf8'));
+      const report = JSON.parse(await readFile(output, 'utf8')) as Report;
       if (interruption === 'cancel') {
         assert.equal(report.interrupted, true);
         assert.equal(report.results[0]!.score, null);

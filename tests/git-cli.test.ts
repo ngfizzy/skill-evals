@@ -80,7 +80,7 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   assert.match(evaluated.out, /PASSED routing\/small/);
   await server.assertClean();
 
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.deepEqual(report.git_sources, [
     { url: server.url('deps'), commit: dependencyCommit },
     { url: server.url(), commit: targetCommit },
@@ -98,11 +98,12 @@ test('mixed Git roots and offline replay preserve provenance', { timeout: 15_000
   const calls = (await readFile(log, 'utf8'))
     .trim()
     .split('\n')
-    .map((line) => JSON.parse(line));
+    .map((line) => JSON.parse(line) as { prompt: string });
   assert.equal(calls.length, 2);
-  assert.ok(calls[0].prompt.includes(bundle));
+  assert.ok(calls[0]!.prompt.includes(bundle));
   assert.equal(
-    JSON.parse(calls[1].prompt.split('EVALUATION DATA:\n')[1]).skill_instructions,
+    (JSON.parse(calls[1]!.prompt.split('EVALUATION DATA:\n')[1]!) as { skill_instructions: string })
+      .skill_instructions,
     bundle,
   );
 

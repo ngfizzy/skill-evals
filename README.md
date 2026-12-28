@@ -252,11 +252,16 @@ Run `bun run format` to apply the repository's 100-column Prettier settings, or
 `bun run format:check` to check the formatting.
 
 ```sh
+bun run lint
 bun run check
 bun run test
 bun run pack:check
 bun run install:check
 ```
+
+Lint uses ESLint and typescript-eslint's recommended type-checked rules, with React Hooks checks for
+the interactive display. Warnings fail CI. TypeScript 7 provides `tsc`, and the TypeScript 6
+compatibility package supplies the compiler API used by ESLint.
 
 The test script runs ten Bun workers across test files and runs tests within each file sequentially.
 

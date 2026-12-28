@@ -59,7 +59,7 @@ test('HTTPS snapshots pin HEAD, branches, annotated tags and full commits', asyn
     const current = repo.publish();
     assert.notEqual(current, original);
 
-    active.stdin.end();
+    await active.stdin.end();
     const next = await reader.read();
     assert.match(Buffer.from(next.value ?? []).toString(), /Use Routine/);
     assert.equal(await active.exited, 0, await new Response(active.stderr).text());
@@ -109,7 +109,7 @@ test('fetch uses the configured HTTPS credential helper and redacts failures', a
     }),
   );
   assert.equal(authenticated.code, 0, authenticated.err);
-  assert.equal(JSON.parse(authenticated.out).commit, commit);
+  assert.equal((JSON.parse(authenticated.out) as { commit: string }).commit, commit);
   assert.ok(server.requests.some((request) => request.authenticated));
   assert.doesNotMatch(authenticated.out + authenticated.err, new RegExp(FIXTURE_SECRET));
 
@@ -232,7 +232,7 @@ test('Git runs fetch with an empty hook directory even when a working hook is co
   );
   const fetched = await collect(probe(server, [`git+${server.url()}`], { env: { PATH } }));
   assert.equal(fetched.code, 0, fetched.err);
-  assert.equal(JSON.parse(fetched.out).commit, commit);
+  assert.equal((JSON.parse(fetched.out) as { commit: string }).commit, commit);
   await assert.rejects(readFile(marker), { code: 'ENOENT' });
   await server.assertClean();
 });
@@ -356,7 +356,7 @@ async function wrapGit(root: string, body: string): Promise<string> {
 }
 
 async function collect(child: ReturnType<typeof probe>) {
-  child.stdin.end();
+  await child.stdin.end();
   const [code, out, err] = await Promise.all([
     child.exited,
     new Response(child.stdout).text(),

@@ -54,4 +54,4 @@ const URL_SCHEME_PREFIX_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//iu;
 const GIT_SCP_REMOTE_PATTERN = /^git@[^:]+:/u;
 const HTTPS_GIT_ENDPOINT_PATTERN =
   /^https:\/\/[^/@?#\\\s]+(?<path>\/(?:[^/?#\\\s]+\/)+[^/?#\\\s]+\.git)$/u;
-const PATH_SEPARATOR_OR_CONTROL_PATTERN = /[\/\\\x00-\x1f\x7f]/u;
+const PATH_SEPARATOR_OR_CONTROL_PATTERN = /[/\\\x00-\x1f\x7f]/u;

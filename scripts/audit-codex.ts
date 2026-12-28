@@ -4,6 +4,8 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { z } from 'zod';
+
 import { CodexAgent } from '../src/evaluation/runtime/codex-agent.ts';
 import { packagedCodexExecutable } from '../src/lib/adaptors/codex/packaged.ts';
 import { seedEvaluationLogin, syntheticAuthEnvironment } from '../tests/helpers/evaluation-auth.ts';
@@ -15,7 +17,7 @@ const promptMarker = 'SYNTHETIC_ISOLATION_AUDIT_PROMPT';
 
 interface AuditRequest {
   model: string;
-  effort?: string;
+  effort: string | undefined;
   tools: unknown[];
   promptMarker: boolean;
   hostMarker: boolean;
@@ -24,11 +26,28 @@ interface AuditRequest {
 }
 
 const requests: AuditRequest[] = [];
-const server = http.createServer(async (request, response) => {
+const messageSchema = z.object({ content: z.array(z.unknown()) });
+const textPartSchema = z.object({ text: z.string() });
+const requestSchema = z.object({
+  model: z.string(),
+  reasoning: z.object({ effort: z.string().optional() }).nullish(),
+  tools: z.array(z.unknown()).nullish(),
+  input: z.unknown(),
+  text: z.object({ format: z.object({ type: z.string() }).nullish() }).nullish(),
+});
+const server = http.createServer((request, response) => {
+  void handleAuditRequest(request, response);
+});
+
+async function handleAuditRequest(
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+): Promise<void> {
   try {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of request) {
+      assert.ok(Buffer.isBuffer(chunk));
       size += chunk.length;
       if (size > 2_097_152) throw new Error('Audit request exceeded bound');
       chunks.push(chunk);
@@ -41,8 +60,9 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
-    const data = JSON.parse(raw);
+    const body: unknown = JSON.parse(raw);
     if (request.url === '/v1/responses') {
+      const data = requestSchema.parse(body);
       requests.push({
         model: data.model,
         effort: data.reasoning?.effort,
@@ -64,7 +84,7 @@ const server = http.createServer(async (request, response) => {
     response.writeHead(400);
     response.end();
   }
-});
+}
 
 const callerDirectory = process.cwd();
 const directory = await mkdtemp(join(tmpdir(), 'skill-evals-tool-audit-'));
@@ -174,13 +194,15 @@ function quote(value: string): string {
 function contextBlocks(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
   const tags = new Set<string>();
-  for (const item of input) {
-    if (!Array.isArray(item?.content)) continue;
-    for (const part of item.content) {
-      if (typeof part?.text !== 'string') continue;
+  for (const item of input as unknown[]) {
+    const message = messageSchema.safeParse(item);
+    if (!message.success) continue;
+    for (const part of message.data.content) {
+      const parsed = textPartSchema.safeParse(part);
+      if (!parsed.success) continue;
       const tag =
         /^\s*<(environment_context|collaboration_mode|skills_instructions|apps_instructions)>/u.exec(
-          part.text,
+          parsed.data.text,
         )?.[1];
       if (tag) tags.add(tag);
     }

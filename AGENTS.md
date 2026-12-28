@@ -36,7 +36,7 @@ During edits, run `bun run test:fast` for the in-process suites or target one fi
 `bun --no-env-file test ./tests/commands.test.ts`. The `test` script includes the whole tests
 directory, so appending a file to it still selects the full suite.
 
-Run `bun run check`, `bun run test`, `bun run pack:check`, `bun run install:check` and markdownlint
-on touched Markdown before handoff. Live tests are explicit and bounded. Any source change requires
-the workspace's fresh-context review gate. Public release, npm publish, repository visibility, merge
-and consumer migration remain separate actions.
+Run `bun run lint`, `bun run check`, `bun run test`, `bun run pack:check`, `bun run install:check`
+and markdownlint on touched Markdown before handoff. Live tests are explicit and bounded. Any source
+change requires the workspace's fresh-context review gate. Public release, npm publish, repository
+visibility, merge and consumer migration remain separate actions.

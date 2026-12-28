@@ -78,7 +78,10 @@ export async function runFakeCodexAuth(
   }
 
   const authFile = join(process.env.CODEX_HOME!, 'auth.json');
-  const ownership = JSON.parse(readFileSync(join(store, '.auth-context.json'), 'utf8'));
+  const ownership = JSON.parse(readFileSync(join(store, '.auth-context.json'), 'utf8')) as {
+    guardian: number;
+    workspace: string;
+  };
 
   writeTrace(tracePath, ownership.guardian);
 

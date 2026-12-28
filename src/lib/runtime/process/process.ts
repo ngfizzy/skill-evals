@@ -155,12 +155,13 @@ class ProcessRun {
       }, EXIT_DRAIN_TIMEOUT_MS);
     });
 
-    child.once('close', async (code, signal) => {
+    child.once('close', (code, signal) => {
       // Bun's child close event can precede EOF on the separate result socket.
-      const resultError = await resultDrained;
-      settle(() => {
-        if (resultError && code === 0) throw resultError;
-        return this.finish(code, signal);
+      void Promise.resolve(resultDrained).then((resultError) => {
+        settle(() => {
+          if (resultError && code === 0) throw resultError;
+          return this.finish(code, signal);
+        });
       });
     });
 

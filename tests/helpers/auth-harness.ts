@@ -89,7 +89,7 @@ export class AuthHarness {
   }
 
   async readTrace(): Promise<FakeCodexAuthTrace> {
-    return JSON.parse(await readFile(this.tracePath, 'utf8'));
+    return JSON.parse(await readFile(this.tracePath, 'utf8')) as FakeCodexAuthTrace;
   }
 
   // The temporary auth.json link that native Codex saw must be gone after every outcome.
@@ -122,7 +122,7 @@ export class AuthHarness {
     );
 
     const exitCodes = await Promise.all(
-      children.map(async (child) => (await once(child, 'exit'))[0]),
+      children.map(async (child) => (await once(child, 'exit'))[0] as unknown),
     );
     assert.deepEqual(exitCodes, Array(writers).fill(0));
   }

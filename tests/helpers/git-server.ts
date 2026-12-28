@@ -102,7 +102,7 @@ export async function gitServer(t: TestContext) {
   });
   t.after(() => {
     releaseRequest?.();
-    server.stop(true);
+    return server.stop(true);
   });
 
   return {

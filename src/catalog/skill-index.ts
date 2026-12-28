@@ -98,7 +98,9 @@ export class SkillIndex {
       const dependencies = await this.externalDependencies();
       return Object.hasOwn(dependencies, name) ? strings(dependencies[name] ?? []) : [];
     } catch (error) {
-      throw new Error(`Invalid dependency metadata for ${name}: ${message(error)}`);
+      throw new Error(`Invalid dependency metadata for ${name}: ${message(error)}`, {
+        cause: error,
+      });
     }
   }
 }

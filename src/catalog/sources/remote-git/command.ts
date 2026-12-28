@@ -73,9 +73,12 @@ export class GitCommand {
       );
     } catch (error) {
       // Git and trusted credential helpers can include credentials in diagnostics.
-      if (this.signal.aborted) throw new Error('Git source loading interrupted');
       const outcome = error instanceof ProcessTimeoutError ? 'timed out' : 'failed';
-      throw new Error(`Git ${stage} ${outcome} for ${this.origin}`);
+      const reason = this.signal.aborted
+        ? 'Git source loading interrupted'
+        : `Git ${stage} ${outcome} for ${this.origin}`;
+      // eslint-disable-next-line preserve-caught-error -- Never expose credential helper output through cause.
+      throw new Error(reason);
     }
   }
 

@@ -11,7 +11,7 @@ const increments = Number(process.argv[3]);
 for (let i = 0; i < increments; i++) {
   const lease = await CredentialLock.acquire(store);
   try {
-    const data = JSON.parse(await readFile(store.authFile, 'utf8'));
+    const data = JSON.parse(await readFile(store.authFile, 'utf8')) as { counter: number };
 
     // Widen the read-modify-write window so an unlocked writer would interleave.
     await Bun.sleep(1);

@@ -102,7 +102,9 @@ else {
     process.exit(1);
   }
   if (fixture.FAKE_MODE === 'rotate' || fixture.FAKE_MODE === 'replace-login') {
-    const credentials = JSON.parse(readFileSync(authFile, 'utf8'));
+    const credentials = JSON.parse(readFileSync(authFile, 'utf8')) as {
+      tokens: { refresh_token: string };
+    };
     credentials.tokens.refresh_token = 'synthetic-renewed-refresh';
     if (fixture.FAKE_MODE === 'replace-login') {
       const target = readlinkSync(authFile);
@@ -115,7 +117,7 @@ else {
   }
   let response = 'Routine. Keep this bounded.';
   if (args.includes('--output-schema')) {
-    const payload: { criteria: Criterion[] } = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!);
+    const payload = JSON.parse(prompt.split('EVALUATION DATA:\n')[1]!) as { criteria: Criterion[] };
     response =
       fixture.FAKE_MODE === 'invalid'
         ? 'invalid JSON'

@@ -64,7 +64,7 @@ async function audit(root: string): Promise<void> {
     );
   } finally {
     killProcessGroup(worker);
-    provider.stop();
+    await provider.stop();
   }
 }
 

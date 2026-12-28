@@ -249,8 +249,10 @@ function tokenSubject(token: string): string | undefined {
   if (!payload) return undefined;
 
   try {
-    const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return typeof sub === 'string' ? sub : undefined;
+    const claims: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (claims && typeof claims === 'object' && 'sub' in claims && typeof claims.sub === 'string')
+      return claims.sub;
+    return undefined;
   } catch {
     return undefined;
   }

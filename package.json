@@ -55,6 +55,7 @@
     "start": "bun --no-env-file src/main.ts",
     "format": "bun --no-env-file --bun prettier --write .",
     "format:check": "bun --no-env-file --bun prettier --check .",
+    "lint": "eslint . --max-warnings 0",
     "check": "bun --no-env-file check --no-script",
     "test:fast": "bun --no-env-file test --max-concurrency=1 ./tests/commands.test.ts ./tests/catalog.test.ts ./tests/evaluator.test.ts ./tests/evaluation-runner.test.ts ./tests/inspection.test.ts ./tests/view-model.test.ts ./tests/terminal.test.ts ./tests/display-lifecycle.test.ts",
     "test": "bun --no-env-file test --parallel=10 --max-concurrency=1 --timeout=15000 tests",
@@ -75,11 +76,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/bun": "1.4.0",
     "@types/node": "^24.0.0",
     "@types/react": "19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "3.9.10",
-    "typescript": "^7.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.77.0"
   },
   "exports": {},
   "packageManager": "bun@1.4.4"

@@ -128,7 +128,7 @@ export class AuthCleanup {
 
     if (owned.record.phase === 'guardian') throw new AuthError('cleanup-required');
 
-    await AuthCleanup.workspaceCleanup(store, async () => owned)();
+    await AuthCleanup.workspaceCleanup(store, () => Promise.resolve(owned))();
   }
 
   // A new lease holder can remove a completed record after checking that the workspace is gone.

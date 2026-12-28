@@ -243,8 +243,8 @@ for (const [name, doc] of [
   ['blank expected', { evals: [{ id: 'x', prompt: 'x', expected_output: '' }] }],
   ['numeric id', { evals: [{ id: 1, prompt: 'x', expected_output: 'x' }] }],
   ['wrong skill', { ...jsonCase(), skill_name: 'wrong' }],
-  ['duplicate case', { ...jsonCase(), evals: [jsonCase().evals[0]!, jsonCase().evals[0]!] }],
-])
+  ['duplicate case', { ...jsonCase(), evals: [jsonCase().evals[0], jsonCase().evals[0]] }],
+] as const)
   test(`rejects malformed metadata: ${name}`, async (t) => {
     const root = await temporary(t);
     await skill(root, 'routing', doc);
@@ -378,7 +378,7 @@ for (const criteria of [{}, { must: [] }, { must: ['Valid'], unexpected: [] }]) 
 test('rejects ambiguous old/new rubric instead of silently discarding expected output', async (t) => {
   const root = await temporary(t),
     doc = jsonCase();
-  doc.evals[0]!.criteria = { must: ['New'] };
+  doc.evals[0].criteria = { must: ['New'] };
   await skill(root, 'routing', doc);
   await assert.rejects(loadLocalCatalog([root]), /cannot be combined/);
 });
@@ -438,7 +438,7 @@ for (const reference of [
   test(`invalid declared reference fails catalog load before listing/full context: ${reference}`, async (t) => {
     const root = await temporary(t),
       doc = jsonCase();
-    doc.evals[0]!.references = [reference];
+    doc.evals[0].references = [reference];
     const path = await skill(root, 'routing', doc);
     await mkdir(join(path, 'references/directory.md'), { recursive: true });
     await assert.rejects(loadLocalCatalog([root]));
@@ -448,14 +448,14 @@ test('declared reference symlink escapes fail at catalog load and excessive crit
   const root = await temporary(t),
     outside = await temporary(t),
     doc = jsonCase();
-  doc.evals[0]!.references = ['references/escape.md'];
+  doc.evals[0].references = ['references/escape.md'];
   const path = await skill(root, 'routing', doc);
   await mkdir(join(path, 'references'));
   await writeFile(join(outside, 'secret.md'), 'secret');
   await symlink(join(outside, 'secret.md'), join(path, 'references/escape.md'));
   await assert.rejects(loadLocalCatalog([root]), /escapes/);
-  delete doc.evals[0]!.references;
-  doc.evals[0]!.assertions = Array(128).fill('criterion');
+  delete doc.evals[0].references;
+  doc.evals[0].assertions = Array<string>(128).fill('criterion');
   await skill(root, 'routing', doc);
   await assert.rejects(loadLocalCatalog([root]), /128 criteria/);
 });

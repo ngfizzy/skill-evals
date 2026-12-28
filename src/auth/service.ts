@@ -69,8 +69,10 @@ export class AuthService {
           },
         );
       } catch (error) {
-        if (error instanceof ProcessTeardownError || events.failure?.code === 'cleanup-required')
+        if (error instanceof ProcessTeardownError || events.failure?.code === 'cleanup-required') {
           cleanupSafe = false;
+          throw new AuthError('cleanup-required');
+        }
 
         if (options.signal?.aborted) throw new AuthError('interrupted');
         throw events.failure ?? new AuthError('operation-failed');
@@ -78,9 +80,7 @@ export class AuthService {
 
       return events.finalState();
     } finally {
-      if (!cleanupSafe) throw new AuthError('cleanup-required');
-
-      await CredentialLock.finishWorkspace(store.location, workspace);
+      if (cleanupSafe) await CredentialLock.finishWorkspace(store.location, workspace);
     }
   }
 

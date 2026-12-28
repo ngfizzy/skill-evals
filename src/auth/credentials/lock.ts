@@ -81,6 +81,7 @@ export class CredentialLock implements CredentialLease {
     let released = false;
     return {
       fd,
+      // eslint-disable-next-line @typescript-eslint/require-await -- Lease close failures must reject asynchronously.
       async release() {
         if (released) return;
         released = true;

@@ -6,7 +6,12 @@ import test, { type TestContext } from 'node:test';
 
 import { validateEvents } from '../src/lib/adaptors/codex/events.ts';
 import { CodexAgent } from '../src/evaluation/runtime/codex-agent.ts';
-import { ReportWriter, withSummary, type Report } from '../src/evaluation/report/index.ts';
+import {
+  ReportWriter,
+  withSummary,
+  type Report,
+  type ReportCheckpoint,
+} from '../src/evaluation/report/index.ts';
 
 import {
   configureFakeCodex,
@@ -139,7 +144,7 @@ test('EvaluationRun writes and returns a report without a display', async (t) =>
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
-  const saved = await Bun.file(output).json();
+  const saved = (await Bun.file(output).json()) as ReportCheckpoint;
   assert.equal(saved.summary.passed, 1);
   assert.deepEqual(JSON.parse(result.stdout), saved);
 });
@@ -197,7 +202,7 @@ test('forced color is presentation-only and never allows authored bidi controls 
   assert.match(execution.stdout, /\u001b\[32m/);
   assert.doesNotMatch(execution.stdout, /\u202e|\u001b\[2K|\r/);
   assert.match(execution.stdout, /\\u202e/);
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.ok(report.results[0]!.prompt.endsWith('\u202e'));
 });
 
@@ -256,7 +261,7 @@ test('SIGINT under Bun terminates the active call and saves an honest unscored i
   assert.ok(ready, text);
   child.kill('SIGINT');
   assert.equal(await exit, 2, text);
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.equal(report.interrupted, true);
   assert.equal(report.finished_at, undefined);
   assert.equal(report.results[0]!.status, 'error');
@@ -294,7 +299,7 @@ for (const [mode, code, status] of [
       { FAKE_MODE: mode },
     );
     assert.equal(result.status, code, result.stderr + result.stdout);
-    const report: Report = JSON.parse(await readFile(output, 'utf8'));
+    const report = JSON.parse(await readFile(output, 'utf8')) as Report;
     assert.equal(report.results[0]!.status, status);
     assert.equal(report.results[0]!.context_mode, 'full');
     assert.equal(report.summary!.pending, 0);
@@ -311,10 +316,10 @@ for (const [mode, code, status] of [
       assert.equal(report.summary!.assertion_score, null);
       assert.match(result.stdout, /score=unscored/);
       assert.match(result.stdout, /ERROR — unscored \((candidate|judge|grading)\)/);
-      assert.doesNotMatch(result.stdout, /  PASS assertion-/);
+      assert.doesNotMatch(result.stdout, / {2}PASS assertion-/);
     } else {
       assert.match(result.stdout, /Case: small/);
-      assert.match(result.stdout, /Operator response:\n    Routine\. Keep this bounded\./);
+      assert.match(result.stdout, /Operator response:\n {4}Routine\. Keep this bounded\./);
       assert.match(
         result.stdout,
         status === 'passed' ? /PASS assertion-1 — Must:/ : /FAIL assertion-1 — Must:/,
@@ -443,11 +448,11 @@ test('atomic report replacement and no-overwrite for symlinks/external file repl
     path = join(root, 'report');
   const report = Object.freeze(withSummary(reportFixture(2)));
   const writer = await ReportWriter.create(path, report);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).summary.pending, 2);
+  assert.equal((JSON.parse(await readFile(path, 'utf8')) as ReportCheckpoint).summary.pending, 2);
   const before = (await stat(path)).ino;
   await writer.write(report);
   assert.notEqual((await stat(path)).ino, before);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).summary.pending, 2);
+  assert.equal((JSON.parse(await readFile(path, 'utf8')) as ReportCheckpoint).summary.pending, 2);
   assert.equal((await stat(path)).mode & 0o777, 0o600);
   assert.equal((await readdir(root)).filter((name) => name.startsWith('.eval-report-')).length, 0);
   const link = join(root, 'link');
@@ -490,7 +495,7 @@ test('initial snapshot failure leaves no destination and no temporary report', a
   assert.deepEqual(await readdir(root), []);
   const valid = withSummary(reportFixture());
   await ReportWriter.create(path, valid);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).summary.pending, 1);
+  assert.equal((JSON.parse(await readFile(path, 'utf8')) as ReportCheckpoint).summary.pending, 1);
 });
 
 test('command builder rejects missing or invalid effort instead of emitting undefined config', () => {
@@ -534,7 +539,7 @@ for (const adapter of ['cli', 'sdk'] as const) {
       );
 
       assert.equal(result.status, 2);
-      const report: Report = JSON.parse(await readFile(output, 'utf8'));
+      const report = JSON.parse(await readFile(output, 'utf8')) as Report;
       assert.equal(report.results[0]!.score, null);
       assert.match(report.results[0]!.error!, error);
     }
@@ -558,7 +563,7 @@ for (const adapter of ['cli', 'sdk'] as const) {
     assert.match(result.stdout, /skill-evals auth login/);
     const json = await readFile(output, 'utf8');
     assert.doesNotMatch(json + result.stderr + result.stdout, /synthetic-sensitive-diagnostic/);
-    const report: Report = JSON.parse(json);
+    const report = JSON.parse(json) as Report;
     assert.equal(report.finished_at, undefined);
     assert.equal(report.summary!.pending, 1);
     assert.equal(report.results[0]!.response, 'Routine. Keep this bounded.');
@@ -600,7 +605,7 @@ test('SDK invokes native Codex for both roles with fresh isolated contexts and t
   );
 
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  const report: Report = JSON.parse(await readFile(output, 'utf8'));
+  const report = JSON.parse(await readFile(output, 'utf8')) as Report;
   assert.equal(report.sdk_version, '0.165.0');
   assert.equal(report.isolation_profile, 'dedicated-chatgpt-v1');
   assert.equal(report.results[0]!.status, 'passed');
@@ -608,9 +613,18 @@ test('SDK invokes native Codex for both roles with fresh isolated contexts and t
   const calls = (await readFile(log, 'utf8'))
     .trim()
     .split('\n')
-    .map((line) => JSON.parse(line));
+    .map(
+      (line) =>
+        JSON.parse(line) as {
+          cwd: string;
+          auth: string;
+          lock: number;
+          env: Record<string, string>;
+          args: string[];
+        },
+    );
   assert.equal(calls.length, 2);
-  assert.notEqual(calls[0].cwd, calls[1].cwd);
+  assert.notEqual(calls[0]!.cwd, calls[1]!.cwd);
   const store = join(await realpath(root), 'skill-evals', 'codex-auth');
   const lock = await stat(join(store, '.auth.lock'));
   for (const [i, call] of calls.entries()) {
@@ -644,7 +658,7 @@ test('CLI and SDK distinguish renewal in place from an unexpected credential rep
       ['--adapter', adapter, '--codex', executable, '--model', 'synthetic', '--output', output],
       { FAKE_MODE: mode, FAKE_LOG: log },
     );
-    const report: Report = JSON.parse(await readFile(output, 'utf8'));
+    const report = JSON.parse(await readFile(output, 'utf8')) as Report;
 
     if (mode === 'rotate') {
       assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -656,7 +670,9 @@ test('CLI and SDK distinguish renewal in place from an unexpected credential rep
       assert.equal((await readFile(log, 'utf8')).trim().split('\n').length, 1);
     }
 
-    const updated = JSON.parse(await readFile(credentials, 'utf8'));
+    const updated = JSON.parse(await readFile(credentials, 'utf8')) as {
+      tokens: { refresh_token: string };
+    };
     assert.equal(updated.tokens.refresh_token, 'synthetic-renewed-refresh');
   }
 });

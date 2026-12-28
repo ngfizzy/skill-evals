@@ -39,7 +39,7 @@ export async function createInteractive(
 
     let disposed = false;
     let finished = snapshot.finished;
-    let failure: unknown;
+    let failure: Error | undefined;
     let resolveExit!: () => void;
     const exited = new Promise<void>((resolve) => {
       resolveExit = resolve;
@@ -50,12 +50,13 @@ export async function createInteractive(
       resolveExit();
     };
     const fail = (error: unknown): void => {
-      failure = error;
+      failure =
+        error instanceof Error ? error : new Error('Interactive display failed', { cause: error });
       exit();
     };
 
     renderer.on(CliRenderEvents.RENDER_ERROR, fail);
-    renderer.on(CliRenderEvents.HANDLER_ERROR, (event) => fail(event.error));
+    renderer.on(CliRenderEvents.HANDLER_ERROR, (event: { error: unknown }) => fail(event.error));
     renderer.closed.catch(fail);
 
     signal.addEventListener('abort', resolveExit, { once: true });

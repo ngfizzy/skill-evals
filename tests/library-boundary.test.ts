@@ -84,7 +84,8 @@ function isModuleResolution(callee: SyntaxNode | undefined): boolean {
 function visit(node: SyntaxNode, inspect: (node: SyntaxNode) => void): void {
   inspect(node);
 
-  for (const child of Object.values(node).flat()) {
-    if (child && typeof child === 'object' && typeof child.type === 'string') visit(child, inspect);
+  for (const child of Object.values(node).flat() as unknown[]) {
+    if (child && typeof child === 'object' && 'type' in child && typeof child.type === 'string')
+      visit(child as SyntaxNode, inspect);
   }
 }

@@ -75,7 +75,7 @@ class SdkBridge {
   private request?: Promise<void>;
   private closed = false;
   completed = false;
-  failure?: unknown;
+  failure?: Error;
 
   private constructor(
     private readonly workspace: string,
@@ -163,7 +163,7 @@ class SdkBridge {
       this.completed = true;
       socket.end(events);
     } catch (error) {
-      this.failure = error;
+      this.failure = error instanceof Error ? error : new CodexError('invalid-output');
       socket.end();
     }
   }

@@ -100,8 +100,8 @@ test('plain provider opens a PlainDisplayRunner with detached lifecycle callback
   const { phase, caseSaved, finish, dispose } = runner;
   phase(result, 'candidate');
   caseSaved(result, checkpoint);
-  await finish(checkpoint);
-  await dispose();
+  finish(checkpoint);
+  dispose();
 
   assert.match(err.join('\n'), /operator running/);
   assert.match(out.join('\n'), /Report: report\.json/);
